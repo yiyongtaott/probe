@@ -1,9 +1,12 @@
+import { request } from './requests'
 import { ref } from 'vue'
 import { API_BASE, fmtDuration, devCode, getDeviceName } from '../utils/helpers'
 import { authHeaders } from './useAuth'
 
 const aiLoading = ref(false)
+const dailySummary = ref('')
 const aiSummary = ref('')
+let manualSummaryGeneration = 0
 const mergedInfo = ref('')
 const aiMergedData = ref(null)
 const aiPrompt = ref('')
@@ -18,10 +21,24 @@ const aiModelList = ref([])
 const aiModelsLoading = ref(false)
 
 export function useAi() {
+  async function loadDailySummary() {
+
+    try {
+      const response = await request(API_BASE + '/api/daily-summary')
+      if (!response.ok) throw new Error('Failed to load daily summary')
+      const { latest, attempt } = await response.json()
+
+      if (latest) {
+        dailySummary.value = latest.summary + '\n\n自动总结 · ' + new Date(latest.start_ms).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) + ' — ' + new Date(latest.end_ms).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) + '（北京时间）'
+      }
+      if (attempt?.status === 'failed') dailySummary.value += '\n最近一次自动总结失败，保留上次成功结果。'
+    } catch { /* Manual summary remains available. */ }
+  }
+
   // ── 从服务端拉取设备合并数据 ──
   async function fetchAiData(devs, start, end) {
     try {
-      const res = await fetch(
+      const res = await request(
         `${API_BASE}/api/ai-data?devices=${encodeURIComponent(devs)}&start=${start}&end=${end}`,
         { headers: authHeaders() }
       )
@@ -40,7 +57,9 @@ export function useAi() {
     mergedInfo.value = ''
     if (!historyDevices || historyDevices.length === 0) return
     const devs = historyDevices.join(',')
+    const generation = manualSummaryGeneration
     const data = await fetchAiData(devs, start, end)
+    if (generation !== manualSummaryGeneration) return
     if (!data || !data.merged) {
       mergedInfo.value = '（获取合并数据失败）'
       return
@@ -179,21 +198,31 @@ export function useAi() {
   }
 
   // ── 调用 AI 总结 ──
-  async function openAiSummary() {
+  function resetManual() {
+    manualSummaryGeneration++
+    aiLoading.value = false
+    aiSummary.value = mergedInfo.value = aiPrompt.value = ''
+    aiMergedData.value = null
+  }
+
+  async function openAiSummary(devices, range) {
     if (aiLoading.value) return
-    if (!aiPrompt.value) {
-      aiSummary.value = '（暂无可总结的数据，请先点击「查询」）'
-      return
-    }
+    const generation = ++manualSummaryGeneration
     aiLoading.value = true
-    aiSummary.value = aiForced.value ? '⚠ 数据压缩失败，正在强制总结中…' : ''
     try {
+      const end = Date.now()
+      await prepareAiData([...devices], end - Number(range), end)
+      if (generation !== manualSummaryGeneration) return
+      if (!aiPrompt.value) { aiSummary.value = '暂无可总结的数据'; return }
       const summary = await callAi(aiPrompt.value)
+      if (generation !== manualSummaryGeneration) return
       const note = aiForced.value ? '⚠ 数据量过大，压缩后仍超限，已强制总结：\n\n' : ''
       aiSummary.value = note + (summary || '（未能获取总结）')
     } catch (e) {
+      if (generation !== manualSummaryGeneration) return
       aiSummary.value = '（AI 接口请求失败: ' + e.message + '）'
     } finally {
+      if (generation !== manualSummaryGeneration) return
       aiLoading.value = false
       fetchAiUsage()
     }
@@ -205,7 +234,7 @@ export function useAi() {
       body.baseUrl = aiBaseUrl.value
       body.apiKey = aiApiKey.value
     }
-    const res = await fetch(API_BASE + '/api/ai-summary', {
+    const res = await request(API_BASE + '/api/ai-summary', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -219,7 +248,7 @@ export function useAi() {
 
   async function fetchAiUsage() {
     try {
-      const res = await fetch(API_BASE + '/api/ai-usage')
+      const res = await request(API_BASE + '/api/ai-usage')
       if (res.ok) {
         const d = await res.json()
         aiUsageToday.value = d.usage || {}
@@ -271,7 +300,7 @@ export function useAi() {
     if (!aiApiKey.value) { alert('请先填写 API Key'); return }
     aiModelsLoading.value = true
     try {
-      const res = await fetch(API_BASE + '/api/models', {
+      const res = await request(API_BASE + '/api/models', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -295,6 +324,7 @@ export function useAi() {
   }
 
   return {
+    dailySummary, loadDailySummary, resetManual,
     aiLoading,
     aiSummary,
     mergedInfo,

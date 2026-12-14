@@ -1,3 +1,4 @@
+import { request } from './requests'
 import { ref } from 'vue'
 import { API_BASE, BABY_DEVICE_ID } from '../utils/helpers'
 
@@ -42,17 +43,21 @@ export function useAuth() {
   }
 
   async function restoreLogin(aiComposable) {
-    if (!authToken.value) return
+    const token = authToken.value
+    if (!token) return
     try {
-      const res = await fetch(API_BASE + '/api/user/ai-config', { headers: authHeaders() })
+      const res = await request(API_BASE + '/api/user/ai-config', { headers: authHeaders() })
+      if (!res.ok && res.status !== 401) return
       if (!res.ok) throw new Error('登录已过期')
       const data = await res.json()
+      if (token !== authToken.value) return
       authName.value = data.username || ''
       localStorage.setItem('fl_auth_name', authName.value)
       if (data.device) applyDevice(data.device)
       if (aiComposable) applyAiProfile(data.profile, aiComposable)
       authStatus.value = '已恢复账号配置'
     } catch (e) {
+      if (token !== authToken.value || e.message !== '登录已过期') return
       authToken.value = ''
       authName.value = ''
       authDevice.value = ''
@@ -67,7 +72,7 @@ export function useAuth() {
     authLoading.value = true
     authStatus.value = ''
     try {
-      const res = await fetch(API_BASE + '/api/auth/login', {
+      const res = await request(API_BASE + '/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: authUser.value, password: authPass.value }),
@@ -92,7 +97,7 @@ export function useAuth() {
 
   async function logout() {
     try {
-      await fetch(API_BASE + '/api/auth/logout', { method: 'POST', headers: authHeaders() })
+      void request(API_BASE + '/api/auth/logout', { method: 'POST', headers: authHeaders() }).catch(() => {})
     } catch (e) { /* ignore */ }
     authToken.value = ''
     authName.value = ''

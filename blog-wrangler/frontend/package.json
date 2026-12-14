@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fingerprintjs/fingerprintjs": "5.3.0",
     "vue": "^3.4.0"
   },
   "devDependencies": {

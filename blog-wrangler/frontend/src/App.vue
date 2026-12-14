@@ -8,32 +8,45 @@ import HistoryPanel from './components/HistoryPanel.vue'
 
 import { chatState } from './composables/useChat'
 import { useHeartbeat } from './composables/useHeartbeat'
-import { useHistory } from './composables/useHistory'
+import { quotaWarning } from './composables/requests'
 import { useAuth } from './composables/useAuth'
 import { useAi } from './composables/useAi'
 
 const hb = useHeartbeat()
-const history = useHistory()
+
 const auth = useAuth()
 const ai = useAi()
 
-let syncTimer, heartbeatTimer
-
-onMounted(() => {
-  // 开机日志序列由 useChat 的静态 initLogs 渲染，这里不再重复推送
+let syncTimer
+function pause() {
+  clearInterval(syncTimer)
+  syncTimer = null
+}
+function resume() {
+  if (document.hidden) return pause()
+  if (syncTimer) return
   chatState.syncAllData()
   syncTimer = setInterval(() => chatState.syncAllData(), 10000)
+}
 
-  hb.sendHeartbeat()
-  heartbeatTimer = setInterval(() => hb.sendHeartbeat(), 30000)
+onMounted(() => {
+  document.addEventListener('visibilitychange', resume)
+  window.addEventListener('pagehide', pause)
+  window.addEventListener('pageshow', resume)
+  resume()
+  hb.start()
 
-  history.loadHistory()
+
   auth.restoreLogin(ai)
+  ai.loadDailySummary()
 })
 
 onBeforeUnmount(() => {
-  clearInterval(syncTimer)
-  clearInterval(heartbeatTimer)
+  pause()
+  document.removeEventListener('visibilitychange', resume)
+  window.removeEventListener('pagehide', pause)
+  window.removeEventListener('pageshow', resume)
+  hb.stop()
 })
 </script>
 
@@ -58,6 +71,7 @@ onBeforeUnmount(() => {
   <div id="app" class="min-h-screen p-4 md:p-8 fade-in" v-cloak>
     <div class="max-w-6xl mx-auto">
       <StatusHeader />
+      <p v-if="quotaWarning" role="alert" class="text-amber-300">{{ quotaWarning }}</p>
       <DeviceCards />
       <OnlineUsers />
       <LogTerminal />

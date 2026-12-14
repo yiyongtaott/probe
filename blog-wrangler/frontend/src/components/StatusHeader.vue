@@ -29,7 +29,6 @@ function handleLinkClick(event) {
           class="glitch text-4xl md:text-6xl font-black tracking-tighter text-white"
           data-text="FLΛNDRE_TIAMAT"
         >FLΛNDRE_TIAMAT</h1>
-        <p class="text-slate-500 text-sm font-mono mt-3">三端视奸系统</p>
       </div>
       <div class="font-mono text-right">
         <div class="text-xs text-slate-500 uppercase tracking-widest mb-1">最后同步时间</div>

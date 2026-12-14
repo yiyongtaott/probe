@@ -1,5 +1,8 @@
 <script setup>
-import { computed, watch } from 'vue'
+import { computed, watch, onMounted } from 'vue'
+import ActivityCharts from './ActivityCharts.vue'
+import SleepCharts from './SleepCharts.vue'
+import ResourcePanel from './ResourcePanel.vue'
 import { useHistory } from '../composables/useHistory'
 import { useAi } from '../composables/useAi'
 import { useAuth } from '../composables/useAuth'
@@ -9,6 +12,8 @@ import { getDeviceName, fmtHistoryDuration, BABY_DEVICE_ID, DEFAULT_PUBLIC_DEVIC
 const history = useHistory()
 const ai = useAi()
 const auth = useAuth()
+
+onMounted(() => history.loadHistory())
 
 // 设备筛选项：默认三台公共设备 + 登录后的私有设备（宝宝手机）
 const deviceOptions = computed(() => {
@@ -25,8 +30,8 @@ function colorForDevice(d) {
   return 'text-slate-400'
 }
 
-// 登录/登出后调整设备选择并刷新（登录 → 加入宝宝手机；登出 → 移除并重新拉取公开数据）
-watch(() => auth.authToken.value, async (token, prev) => {
+
+watch(() => auth.authToken.value, (token, prev) => {
   const current = history.historyDevices.value
   if (token && !prev) {
     if (!current.includes(BABY_DEVICE_ID)) {
@@ -37,36 +42,11 @@ watch(() => auth.authToken.value, async (token, prev) => {
       history.historyDevices.value = current.filter(id => id !== BABY_DEVICE_ID)
     }
   }
+  history.clearHistory()
+  history.loadHistory()
+  ai.resetManual()
   chatState.syncAllData()
-  if (history.historyRows.value.length > 0 || (history.historyDevices.value.length > 0 && token && !prev)) {
-    await loadAndPrepare(true)
-  }
-})
-
-// ── 桥接：加载历史 → 准备 AI 数据 ──
-async function loadAndPrepare(reset = true) {
-  const hd = history.historyDevices.value.join(',')
-  // 临时保存当前设备列表，避免路由切换时的竞态
-  const devs = [...history.historyDevices.value]
-  await history.loadHistory(reset)
-  if (reset && devs.length > 0) {
-    await ai.prepareAiData(devs, history.historyQueryStart.value, history.historyQueryEnd.value)
-  }
-}
-
-async function loadNextPage() {
-  history.historyCursorStack.value.push(history.historyCursor.value)
-  history.historyCursor.value = history.historyNextCursor.value
-  history.historyPage.value += 1
-  await history.loadHistory(false)
-}
-
-async function loadPrevPage() {
-  if (history.historyCursorStack.value.length === 0) return
-  history.historyCursor.value = history.historyCursorStack.value.pop() || null
-  history.historyPage.value = Math.max(1, history.historyPage.value - 1)
-  await history.loadHistory(false)
-}
+}, { flush: 'sync' })
 
 // ── 认证 ──
 function doLogin() {
@@ -104,7 +84,7 @@ function doFetchModels() {
       </button>
     </div>
 
-    <div v-if="history.historyPanelOpen.value">
+    <div v-show="history.historyPanelOpen.value">
       <!-- ── 筛选控件 ── -->
       <div class="flex flex-wrap gap-3 mb-4 items-end">
         <div>
@@ -146,12 +126,12 @@ function doFetchModels() {
           </select>
         </div>
         <button
-          @click="loadAndPrepare(true)"
+          @click="history.loadHistory()"
           class="px-4 py-1 text-xs bg-purple-900/40 text-purple-300 border border-purple-700/30 rounded font-mono hover:bg-purple-800/50 transition"
-        >查询</button>
+        >查询历史</button>
         <button
-          @click="ai.openAiSummary()"
-          :disabled="ai.aiLoading.value || !ai.aiPrompt.value || history.historyDevices.value.length === 0"
+          @click="ai.openAiSummary(history.historyDevices.value, history.historyRange.value)"
+          :disabled="ai.aiLoading.value || history.historyDevices.value.length === 0"
           class="px-4 py-1 text-xs bg-gradient-to-r from-purple-900/40 to-pink-900/40 text-pink-300 border border-pink-700/30 rounded font-mono hover:from-purple-800/50 transition disabled:opacity-40"
         >
           {{ ai.aiLoading.value ? 'AI 分析中...' : '✨ AI 总结' }}
@@ -307,21 +287,24 @@ function doFetchModels() {
       </div>
 
       <!-- ── AI 总结结果 ── -->
+      <div v-if="ai.dailySummary.value" class="ai-summary-box mb-4">{{ ai.dailySummary.value }}</div>
       <div v-if="ai.aiSummary.value" class="ai-summary-box mb-4">
         <div class="text-[10px] text-purple-500 mb-2 uppercase tracking-widest">[ AI Analysis Result ]</div>
         {{ ai.aiSummary.value }}
       </div>
 
+      <p v-if="history.changed.value">筛选已更改，请重新查询历史。</p>
+      <p v-if="history.historyError.value" role="alert">{{history.historyError.value}}</p>
       <!-- ── 历史表格 ── -->
       <div
         v-if="history.historyLoading.value"
         class="text-slate-600 text-xs text-center py-4"
       >加载中...</div>
       <div
-        v-else-if="history.historyRows.value.length === 0"
+        v-else-if="history.historyRows.value.length === 0" v-show="!history.historyError.value"
         class="text-slate-700 text-xs text-center py-4"
-      >暂无历史记录，点击「查询」加载</div>
-      <div v-else class="overflow-x-auto max-h-72 overflow-y-auto">
+      >所选时段暂无历史记录</div>
+      <div v-else class="overflow-x-auto max-h-72 overflow-y-auto mb-6">
         <table class="history-table">
           <thead>
             <tr>
@@ -350,18 +333,22 @@ function doFetchModels() {
         </table>
         <div class="flex items-center justify-between gap-3 mt-2 text-[10px] font-mono text-slate-600">
           <button
-            @click="loadPrevPage"
-            :disabled="history.historyLoading.value || history.historyCursorStack.value.length === 0"
+            @click="history.loadHistory(-1)"
+            :disabled="history.changed.value || history.historyLoading.value || history.historyCursorStack.value.length === 0"
             class="px-3 py-1 border border-slate-800 rounded hover:text-slate-300 hover:border-slate-600 disabled:opacity-30 disabled:hover:text-slate-600 disabled:hover:border-slate-800"
           >上一页</button>
           <span>第 {{ history.historyPage.value }} 页 · 本页 {{ history.historyRows.value.length }} 条</span>
           <button
-            @click="loadNextPage"
-            :disabled="history.historyLoading.value || history.historyDone.value || !history.historyNextCursor.value"
+            @click="history.loadHistory(1)"
+            :disabled="history.changed.value || history.historyLoading.value || history.historyDone.value || !history.historyNextCursor.value"
             class="px-3 py-1 border border-slate-800 rounded hover:text-slate-300 hover:border-slate-600 disabled:opacity-30 disabled:hover:text-slate-600 disabled:hover:border-slate-800"
           >下一页</button>
         </div>
       </div>
+
+      <ActivityCharts :devices="history.historyDevices.value" :range="history.historyRange.value" />
+      <SleepCharts />
+      <ResourcePanel />
     </div>
   </div>
 </template>

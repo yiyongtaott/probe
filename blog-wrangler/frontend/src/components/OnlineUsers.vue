@@ -1,243 +1,55 @@
 <script setup>
+import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { useHeartbeat } from '../composables/useHeartbeat'
-
-const { onlineCount, onlineUserList, sessionId, visitorStats } = useHeartbeat()
-
-function fmtNum(n) {
-  return String(n || 0).padStart(2, '0')
-}
-
-// 趋势图：找到最大值用于柱高比例
-function barHeight(val) {
-  const max = Math.max(...(visitorStats.value.dailyHistory || []).map(d => d.unique_visitors || 0), 1)
-  return Math.max(2, Math.round((val / max) * 100)) + '%'
-}
-
-function dayLabel(day) {
-  return day ? day.slice(5) : ''
-}
-
-function timeAgo(ts) {
-  if (!ts) return ''
-  const diff = Date.now() - ts
-  if (diff < 60000) return '刚刚'
-  if (diff < 3600000) return Math.floor(diff / 60000) + '分钟前'
-  if (diff < 86400000) return Math.floor(diff / 3600000) + '小时前'
-  return Math.floor(diff / 86400000) + '天前'
-}
+import VisitorAvatar from './VisitorAvatar.vue'
+const hb=useHeartbeat()
+const {onlineCount,onlineUserList,sessionId,visitorStats,userName,profileError}=hb
+const now=ref(Date.now())
+let timer
+onMounted(()=>timer=setInterval(()=>{now.value=Date.now()},1000))
+onBeforeUnmount(()=>clearInterval(timer))
+const clock=ms=>{const s=Math.max(0,Math.floor((ms||0)/1000));return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,'0')).join(':')}
+const states={foreground:'前台',background:'后台',unknown:'状态未知'}
+const labels={fg:'累计前台观察',bg:'累计后台观察',visitFg:'本次前台观察',visitBg:'本次后台观察'}
+const recent=computed(()=>visitorStats.value.recentVisitors.map(v=>{
+ const live=onlineUserList.value.find(u=>u.id===v.hash||u.members?.some(m=>m.id===v.hash)||(v.groupId&&u.groupId===v.groupId))
+ return {...v,...live,elapsed:live&&live.state!=='unknown'?0:now.value-v.lastSeen}
+}))
 </script>
-
 <template>
-  <div class="terminal-card rounded-2xl p-6 mb-8">
-    <!-- 统计卡片 -->
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-      <div class="stat-card">
-        <div class="stat-value text-cyan-400">{{ fmtNum(visitorStats.totalVisitors) }}</div>
-        <div class="stat-label">总独立访客</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-value text-purple-400">{{ fmtNum(visitorStats.totalVisits) }}</div>
-        <div class="stat-label">总访问次数</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-value text-green-400">{{ fmtNum(visitorStats.todayVisitors) }}</div>
-        <div class="stat-label">今日访客</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-value text-pink-400">{{ fmtNum(visitorStats.todayVisits) }}</div>
-        <div class="stat-label">今日访问</div>
-      </div>
-    </div>
-
-    <!-- 7天趋势 -->
-    <div v-if="visitorStats.dailyHistory && visitorStats.dailyHistory.length" class="mb-6">
-      <div class="flex items-center gap-2 mb-3">
-        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">近7天访客趋势</span>
-      </div>
-      <div class="trend-chart">
-        <div
-          v-for="d in visitorStats.dailyHistory"
-          :key="d.day"
-          class="trend-bar-group"
-        >
-          <div class="trend-bar-wrapper">
-            <div
-              class="trend-bar"
-              :style="{ height: barHeight(d.unique_visitors) }"
-              :title="d.day + ': ' + d.unique_visitors + ' 访客, ' + d.total_visits + ' 次访问'"
-            >
-              <span class="trend-bar-count">{{ d.unique_visitors || 0 }}</span>
-            </div>
-          </div>
-          <span class="trend-bar-label">{{ dayLabel(d.day) }}</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- 在线访客 -->
-    <div class="flex items-center justify-between mb-3">
-      <div class="flex items-center gap-2">
-        <div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
-        <span class="text-xs font-bold text-slate-400 uppercase tracking-widest">
-          在线访客 ({{ onlineCount }})
-        </span>
-      </div>
-      <span class="text-[10px] text-slate-600 font-mono">5分钟内活跃</span>
-    </div>
-    <div class="online-panel mb-4">
-      <div
-        v-if="onlineUserList.length === 0"
-        class="text-slate-600 text-xs text-center py-2"
-      >暂无在线用户</div>
-      <div
-        v-for="u in onlineUserList"
-        :key="u.sessionId"
-        class="online-row"
-      >
-        <div class="flex items-center gap-2">
-          <div class="w-1.5 h-1.5 rounded-full bg-green-400"></div>
-          <span class="text-cyan-300 font-mono">{{ u.userName }}</span>
-          <span
-            v-if="u.sessionId === sessionId"
-            class="text-[9px] text-slate-600"
-          >(你)</span>
-        </div>
-        <span class="text-slate-600 font-mono text-[10px]">{{ u.ip }}</span>
-      </div>
-    </div>
-
-    <!-- 最近活跃访客 -->
-    <div v-if="visitorStats.recentVisitors && visitorStats.recentVisitors.length">
-      <div class="flex items-center gap-2 mb-3">
-        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">最近活跃访客 (24h)</span>
-      </div>
-      <div class="recent-panel">
-        <div
-          v-for="v in visitorStats.recentVisitors.slice(0, 10)"
-          :key="v.hash"
-          class="recent-row"
-        >
-          <div class="flex items-center gap-2">
-            <div class="w-1.5 h-1.5 rounded-full bg-cyan-500/60"></div>
-            <span class="text-slate-400 font-mono text-[10px]">{{ v.userName || '访客' }}</span>
-            <span class="text-slate-700 font-mono text-[9px]">#{{ v.hash }}</span>
-          </div>
-          <div class="flex items-center gap-3">
-            <span class="text-slate-600 font-mono text-[10px]">×{{ v.visitCount }}</span>
-            <span class="text-slate-600 font-mono text-[10px]">{{ v.ip }}</span>
-            <span class="text-slate-700 font-mono text-[9px]">{{ timeAgo(v.lastSeen) }}</span>
-          </div>
-        </div>
-      </div>
-    </div>
+<section class="terminal-card rounded-2xl p-6 mb-8">
+ <div class="flex flex-wrap gap-4 mb-5 text-sm"><span>累计访客 {{visitorStats.totalVisitors??"—"}}</span><span>今日访客 {{visitorStats.todayVisitors??"—"}}</span><span>在线访客 {{onlineCount}}</span></div>
+ <details class="mb-5 text-sm">
+  <summary class="cursor-pointer text-cyan-300">我的昵称与头像</summary>
+  <div class="flex flex-wrap gap-2 mt-3 items-center">
+   <input v-model="userName" maxlength="40" aria-label="昵称" class="bg-slate-900 border border-slate-600 rounded px-2 py-1" />
+   <button @click="hb.saveUserName()" class="px-3 py-1 border rounded">保存昵称</button>
+   <label class="px-3 py-1 border rounded cursor-pointer">上传头像<input class="hidden" type="file" accept="image/png,image/jpeg,image/webp" @change="hb.uploadAvatar($event.target.files[0]);$event.target.value=''" /></label>
   </div>
-</template>
+  <div class="flex flex-wrap gap-2 mt-3"><button v-for="(icon,i) in ['🌙','🌸','🦊','🐱','🌊','⭐','🍀','🪐']" :key="i" @click="hb.selectPreset(i)" :aria-label="'选择头像 '+(i+1)" class="text-2xl p-2 rounded-full border border-slate-600 hover:bg-slate-700">{{icon}}</button></div>
+  <p class="text-xs text-slate-400 mt-2">支持 JPEG、PNG、WebP，最大 5 MB，上传时裁剪为正方形。</p>
+ </details>
+ <p v-if="profileError" role="alert" class="text-rose-400 text-xs mb-3">{{profileError}}</p>
+ <h3 class="text-sm font-bold mb-2">在线访客</h3>
+ <p v-if="!onlineUserList.length" class="text-xs text-slate-500">{{hb.isOnline.value?'暂无在线访客':'状态未知'}}</p>
+ <div v-for="v in onlineUserList" :key="v.id" class="visitor-row">
+  <VisitorAvatar :id="v.id" :version="v.avatarVersion" :preset="v.preset" />
+  <div class="flex-1 min-w-0"><div class="truncate">{{v.userName}} <small v-if="v.isSelf || v.id===sessionId" class="text-cyan-400">本机</small></div><div v-if="v.ip" class="text-xs text-slate-500">{{v.ip}}<div v-if="v.ip.includes(':')">{{v.ipv4 ? "最近 IPv4 "+v.ipv4 : "IPv4 未获取"}}</div></div></div>
+  <div class="text-right text-xs"><div :class="v.state==='foreground'?'text-green-400':'text-slate-400'">{{states[v.state]}}</div><div class="times"><span v-for="(label,key) in labels" :key="key">{{label}} {{v.times ? clock(v.times[key]) : '—'}}</span></div></div>
+ </div>
+ <h3 class="text-sm font-bold mt-6 mb-2">最近活跃访客 · 24 小时 <button class="text-xs text-cyan-400 ml-2" @click="hb.fetchVisitorStats()">刷新</button></h3>
+ <div v-for="v in recent" :key="v.hash" class="visitor-row">
+  <VisitorAvatar :id="v.hash" :version="v.avatarVersion" :preset="v.preset" />
+  <div class="flex-1 min-w-0"><div class="truncate">{{v.userName}}</div><div v-if="v.ip" class="text-xs text-slate-500">{{v.ip}}<div v-if="v.ip.includes(':')">{{v.ipv4 ? "最近 IPv4 "+v.ipv4 : "IPv4 未获取"}}</div></div></div>
+  <div class="text-right text-xs"><div class="times"><span v-for="(label,key) in labels" :key="key">{{label}} {{v.times ? clock(v.times[key]) : '—'}}</span></div><div class="text-slate-500">{{clock(v.elapsed)}}前</div></div>
+ </div>
 
-<style scoped>
-.stat-card {
-  background: rgba(10, 10, 20, 0.8);
-  border: 1px solid rgba(139, 92, 246, 0.15);
-  border-radius: 8px;
-  padding: 12px 10px;
-  text-align: center;
-  transition: all 0.3s ease;
-}
-.stat-card:hover {
-  border-color: rgba(139, 92, 246, 0.4);
-  box-shadow: 0 0 20px rgba(139, 92, 246, 0.15);
-}
-.stat-value {
-  font-size: 1.75rem;
-  font-weight: 800;
-  font-family: 'SF Mono', 'Courier New', monospace;
-  text-shadow: 0 0 15px currentColor;
-  line-height: 1.2;
-}
-.stat-label {
-  font-size: 0.625rem;
-  color: #64748b;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  margin-top: 4px;
-}
-.trend-chart {
-  display: flex;
-  align-items: flex-end;
-  gap: 4px;
-  height: 60px;
-  padding: 0 4px;
-}
-.trend-bar-group {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-.trend-bar-wrapper {
-  flex: 1;
-  display: flex;
-  align-items: flex-end;
-  width: 100%;
-}
-.trend-bar {
-  width: 100%;
-  min-height: 2px;
-  background: linear-gradient(180deg, #22d3ee 0%, #0ea5e9 100%);
-  border-radius: 3px 3px 0 0;
-  position: relative;
-  transition: all 0.4s ease;
-  opacity: 0.7;
-}
-.trend-bar:hover {
-  opacity: 1;
-  box-shadow: 0 0 12px rgba(34, 211, 238, 0.5);
-}
-.trend-bar-count {
-  position: absolute;
-  top: -16px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 9px;
-  color: #22d3ee;
-  font-family: 'SF Mono', monospace;
-}
-.trend-bar-label {
-  font-size: 8px;
-  color: #475569;
-  font-family: 'SF Mono', monospace;
-}
-.online-panel {
-  background: rgba(10, 10, 20, 0.8);
-  border: 1px solid rgba(14, 165, 233, 0.2);
-  border-radius: 8px;
-  padding: 10px;
-  font-size: 11px;
-}
-.online-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 3px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-}
-.online-row:last-child {
-  border-bottom: none;
-}
-.recent-panel {
-  background: rgba(10, 10, 20, 0.6);
-  border: 1px solid rgba(139, 92, 246, 0.1);
-  border-radius: 8px;
-  padding: 10px;
-}
-.recent-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 4px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
-}
-.recent-row:last-child {
-  border-bottom: none;
-}
+</section>
+</template>
+<style scoped>.visitor-row{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #334155;font-size:14px}
+.visitor-row{overflow-wrap:anywhere}
+.times{display:grid;grid-template-columns:repeat(2,max-content);gap:4px 12px;justify-content:flex-end;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.times span{white-space:nowrap}
+@media(max-width:400px){.times{grid-template-columns:1fr}}
+@media(max-width:640px){.visitor-row{flex-wrap:wrap}.visitor-row>.text-right{width:100%}}
 </style>

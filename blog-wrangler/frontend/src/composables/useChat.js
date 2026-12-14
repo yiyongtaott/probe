@@ -1,6 +1,7 @@
-import { ref, computed, nextTick } from 'vue'
+import { request, paused, retryDelay } from './requests'
+import { ref, computed, nextTick, watch } from 'vue'
 import { formatTime, formatInitLogTime, getCurrentTime, API_BASE, getDeviceName } from '../utils/helpers'
-import { authHeaders } from './useAuth'
+import { authHeaders, authState } from './useAuth'
 
 // ── 模块级状态（单例）──
 const chatInput = ref('')
@@ -14,12 +15,17 @@ const userScrolledUp = ref(false)
 const lastMsgId = ref(0)
 
 // syncAllData 互斥锁：防止并发竞态（定时器 vs 发消息后立即同步）
-let _syncing = false
+let _syncing = false, retryAt = 0, failures = 0
 const rawData = ref({ devices: {}, times: {}, lastSeen: {}, extra: {} })
 const rawDataTimes = ref({})
 const lastSyncTime = ref('')
 const onlineCount = ref(1)
 const onlineUsers = ref({})
+watch(() => authState().authToken.value, () => {
+  rawData.value = { devices: {}, times: {}, lastSeen: {}, extra: {} }
+  rawDataTimes.value = {}
+  realtimeMessages.value = []
+}, { flush: 'sync' })
 
 const initLogs = [
   { time: '22:29:52.023', tag: 'SYS',    msg: 'Initializing F&L. Sys Response...',               class: 'log-sys'  },
@@ -60,13 +66,17 @@ const combinedMessages = computed(() => {
 
 // ── 同步所有数据（互斥锁防并发竞态）──
 async function syncAllData() {
-  if (_syncing) return
+  if (_syncing || document.hidden || paused() || Date.now() < retryAt) return
   _syncing = true
   try {
+    const requestToken = authState().authToken.value
     const since = lastMsgId.value || 0
-    const res = await fetch(API_BASE + '/api/sync?since=' + since, { headers: authHeaders() })
+    const res = await request(API_BASE + '/api/sync?light=1&since=' + since, { headers: authHeaders() })
+    if (!res.ok) throw new Error(String(res.status))
+    failures = 0
     if (res.ok) {
       const megaData = await res.json()
+      if (requestToken !== authState().authToken.value) return
 
       // 设备数据
       const newData = megaData.deviceData
@@ -118,6 +128,7 @@ async function syncAllData() {
       lastSyncTime.value = formatTime(Date.now())
     }
   } catch (e) {
+    retryAt = Date.now() + retryDelay(++failures)
     console.warn('[sync] lost, retrying', e)
   } finally {
     _syncing = false
@@ -130,7 +141,7 @@ async function sendChatMessage(userName, sessionId, isOnline) {
   const message = chatInput.value.trim()
   chatInput.value = ''
   try {
-    const res = await fetch(API_BASE + '/api/chat', {
+    const res = await request(API_BASE + '/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ user: userName, message, sessionId })

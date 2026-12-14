@@ -98,9 +98,9 @@ const { displayNodes } = useSync()
 
         <div v-if="node.extra && node.isOnline" class="device-meta">
           <span v-if="node.extra.wifi !== 'unknown'" class="device-meta-tag">📶 {{ node.extra.wifi }}</span>
-          <span v-if="node.extra.lan !== 'unknown'" class="device-meta-tag">🔌 {{ node.extra.lan }}</span>
+          <span v-if="node.extra.lan && node.extra.lan !== 'unknown'" class="device-meta-tag">🔌 {{ node.extra.lan }}</span>
           <span v-if="node.extra.battery !== 'unknown' && node.extra.battery !== '未检测到电池'" class="device-meta-tag">🔋 {{ node.extra.battery }}</span>
-          <span v-if="node.extra.last_ip !== 'unknown'" class="device-meta-tag">🌐 {{ node.extra.last_ip }}</span>
+          <span v-if="node.extra.last_ip && node.extra.last_ip !== 'unknown'" class="device-meta-tag">🌐 {{ node.extra.last_ip }}</span>
         </div>
 
         <div class="pt-4 border-t border-white/5">

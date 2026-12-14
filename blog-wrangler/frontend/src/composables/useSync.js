@@ -23,7 +23,7 @@ export function useSync() {
       if (def.id === BABY_DEVICE_ID && !loggedIn) return
       const deviceId = def.id
       const lastSeenTs = rawData.lastSeen[deviceId] || 0
-      let statusText = rawData.devices[deviceId] || '系统离线'
+      let statusText = rawData.devices[deviceId] || (Object.keys(rawData.lastSeen).length ? '系统离线' : '状态未知')
       const extra = rawData.extra[deviceId] || {}
 
       if (statusText.includes('http')) {

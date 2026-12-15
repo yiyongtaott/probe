@@ -1,4 +1,5 @@
 <script setup>
+import WindowCard from './WindowCard.vue'
 import { gameMap } from '../composables/theme'
 import { computed, ref, watch } from 'vue'
 import { ChartNoAxesCombined, ChevronDown, ChartPie, ListOrdered, CalendarDays } from '@lucide/vue'
@@ -81,7 +82,7 @@ const styleFor = (device, value, max) => ({ width:value/Math.max(max,1)*100+'%',
 </script>
 
 <template>
-  <section id="statistics" class="activity-charts section" aria-labelledby="stats-heading">
+  <WindowCard path="~/telemetry/activity.stats" id="statistics" class="activity-charts section" aria-labelledby="stats-heading">
     <div class="space section-heading">
       <h2 class="title" id="stats-heading"><ChartNoAxesCombined />活动统计</h2>
       <time v-if="data?.updatedAt" class="description">{{shortDate(data.updatedAt)}} 更新</time>
@@ -178,10 +179,12 @@ const styleFor = (device, value, max) => ({ width:value/Math.max(max,1)*100+'%',
       </div>
       <p class="period description">{{shortDate(data.start)}} – {{shortDate(data.end)}} · 北京时间</p>
     </template>
-  </section>
+  </WindowCard>
 </template>
 
 <style scoped>
+.activity-charts > :is(.filters,.incomplete,.period) {margin-inline:var(--pad)}
+.period {padding-bottom:var(--pad)}
 .charts {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--gap);align-items:start}
 .chart-card {padding-block:21px}
 .chart-card .title svg.lucide {width:18px;height:18px}

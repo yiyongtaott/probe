@@ -1,4 +1,5 @@
 <script setup>
+import WindowCard from './WindowCard.vue'
 import { computed,ref } from 'vue'
 import { Sparkles, ArrowUpRight } from '@lucide/vue'
 import { useAi } from '../composables/useAi'
@@ -19,30 +20,33 @@ const range = computed(() => {
 </script>
 
 <template>
-  <section class="panel brief enter" aria-labelledby="daily-heading">
-    <div class="space">
-      <div class="heading">
-        <h2 class="title" id="daily-heading"><Sparkles />每日总结</h2>
-        <time v-if="report" class="description">{{range}}</time>
+  <WindowCard path="~/ai/daily-digest.md" class="brief enter" aria-labelledby="daily-heading">
+    <div class="panel">
+      <div class="space">
+        <div class="heading">
+          <h2 class="title" id="daily-heading"><Sparkles />每日总结</h2>
+          <time v-if="report" class="description">{{range}}</time>
+        </div>
+        <button v-if="report" class="text-action" @click="full.open()">阅读全文 <ArrowUpRight /></button>
       </div>
-      <button v-if="report" class="text-action" @click="full.open()">阅读全文 <ArrowUpRight /></button>
+      <div v-if="dailyLoading" class="placeholder" role="status" aria-label="正在读取总结"></div>
+      <p v-else-if="dailyError" class="description" role="alert">每日总结暂时无法显示 <button class="text-action" @click="loadDailySummary">重新加载</button></p>
+      <p v-else-if="report" class="excerpt">{{ preview }}</p>
+      <p v-else class="description">暂无每日总结</p>
     </div>
-    <div v-if="dailyLoading" class="placeholder" role="status" aria-label="正在读取总结"></div>
-    <p v-else-if="dailyError" class="description" role="alert">每日总结暂时无法显示 <button class="text-action" @click="loadDailySummary">重新加载</button></p>
-    <p v-else-if="report" class="excerpt">{{ preview }}</p>
-    <p v-else class="description">暂无每日总结</p>
     <OverlayDialog ref="full" title="每日总结" style="--dialog-width:680px">
       <template v-if="report">
         <time class="description">{{range}} · 北京时间</time>
         <SummaryText :text="report.summary" />
       </template>
     </OverlayDialog>
-  </section>
+  </WindowCard>
 </template>
 
 <style scoped>
-.brief {margin-top:var(--gap);padding-block:18px;
+.brief {margin-top:var(--gap);
   background-image:linear-gradient(105deg,var(--tint),transparent 68%);animation-delay:.12s}
+.brief > .panel {padding-block:16px}
 .heading {display:flex;gap:15px;align-items:center}
 .placeholder {height:26px;margin-top:10px;display:grid;align-items:center}
 .placeholder::after {content:"";border-radius:6px;background:var(--track);height:11px;width:76%}
@@ -56,7 +60,6 @@ p {margin-top:10px}
 @media(max-width:600px){
   .heading {flex-direction:column;align-items:start;gap:6px}
   .space {align-items:start}
-  .brief {padding-block:15px}
   .text-action {margin-top:3px}
   h2 {font-size:16px}
   .excerpt {font-size:13px;-webkit-line-clamp:3}

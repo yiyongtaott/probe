@@ -1,4 +1,5 @@
 <script setup>
+import WindowCard from './WindowCard.vue'
 import { gameMap } from '../composables/theme'
 import { ref, watch, computed } from 'vue'
 import { MoonStar, Clock3 } from '@lucide/vue'
@@ -107,7 +108,7 @@ function describe(p){
 </script>
 
 <template>
-<section class="sleep-panel section" id="sleep" aria-labelledby="sleep-heading">
+<WindowCard path="~/health/sleep.csv" class="sleep-panel section" id="sleep" aria-labelledby="sleep-heading">
   <header class="space section-heading">
     <h2 id="sleep-heading" class="title"><MoonStar />睡眠趋势</h2>
     <span class="description">近 30 天 · 北京时间</span>
@@ -185,7 +186,7 @@ function describe(p){
     </div>
     </template>
   </div>
-</section>
+</WindowCard>
 </template>
 
 <style scoped>

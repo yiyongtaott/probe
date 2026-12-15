@@ -1,4 +1,5 @@
 <script setup>
+import WindowCard from './WindowCard.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import {
   History, Sparkles, Settings2, ChevronDown, ChevronRight, ChevronLeft, ChevronUp,
@@ -74,7 +75,7 @@ function summarize() {
 </script>
 
 <template>
-  <section id="history" class="section history-panel" aria-labelledby="history-heading">
+  <WindowCard path="~/telemetry/windows.log" id="history" class="section history-panel" aria-labelledby="history-heading">
     <div class="space section-heading">
       <h2 class="title" id="history-heading"><History />活动历史</h2>
       <div v-if="!gameMap" class="actions inline">
@@ -159,7 +160,7 @@ function summarize() {
         <button class="btn again" @click="openAiSummary(devices,range)">重新分析</button>
       </template>
     </OverlayDialog>
-  </section>
+  </WindowCard>
   <ActivityCharts v-model:devices="devices" v-model:range="range" />
 </template>
 

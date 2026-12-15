@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@fingerprintjs/fingerprintjs": "5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource-variable/pixelify-sans": "5.3.1",
     "@fontsource-variable/space-grotesk": "5.3.1",
     "@lucide/vue": "1.91.0",

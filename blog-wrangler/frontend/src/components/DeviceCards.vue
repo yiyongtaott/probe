@@ -1,4 +1,5 @@
 <script setup>
+import WindowCard from './WindowCard.vue'
 import { ref, computed, watch, nextTick } from 'vue'
 import { MonitorSmartphone, ChevronRight, Clock3, Wifi, Battery, Globe, Network, RefreshCw } from '@lucide/vue'
 import { useSync } from '../composables/useSync'
@@ -33,7 +34,7 @@ watch(active, value => { if (!value) dialog.value?.close() })
 </script>
 
 <template>
-  <section class="devices section" id="devices" aria-labelledby="device-heading">
+  <WindowCard path="~/telemetry/devices.status" class="devices section" id="devices" aria-labelledby="device-heading">
     <div class="space section-heading">
       <h2 id="device-heading" class="title">
         <MonitorSmartphone />设备状态
@@ -83,16 +84,22 @@ watch(active, value => { if (!value) dialog.value?.close() })
         </dl>
       </template>
     </OverlayDialog>
-  </section>
+  </WindowCard>
 </template>
 
 <style scoped>
-.devices {margin-top:26px}
+.cards {padding:0 var(--pad) var(--pad)}
+.activity {padding:7px 10px;background:var(--recess);border-left:2px solid var(--device);border-radius:3px 7px 7px 3px}
+.bottom,.count,.section-heading .description {font-family:var(--mono)}
+
 .section-heading .description svg {width:14px;height:14px}
 .count {color:var(--muted);font-size:12px;font-weight:500;letter-spacing:0;margin-left:3px}
 .cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap)}
 .cards.compact {grid-template-columns:repeat(4,minmax(0,1fr))}
-.card {display:grid;gap:16px;grid-template-columns:minmax(0,1fr);text-align:left;padding:19px 22px 15px;
+.compact .identity {gap:8px}
+.compact .sprite {width:62px;height:auto}
+.compact .name strong {font-size:15px}
+.card {display:grid;gap:12px;grid-template-columns:minmax(0,1fr);text-align:left;padding:15px 16px 12px;
   background-image:radial-gradient(ellipse at 8% 0%,color-mix(in srgb,var(--device) 10%,transparent),transparent 70%)}
 .identity {display:flex;align-items:center;gap:16px;min-width:0}
 .sprite {margin-left:-5px;object-fit:contain;transition:transform .28s ease}
@@ -113,7 +120,7 @@ dt {flex:none;color:var(--muted)}
 dd {overflow-wrap:anywhere;text-align:right}
 dl div {padding:12px 0;border-top:1px solid var(--line)}
 @media(hover:hover){
-  .card:hover {transform:translateY(-2px);border-color:color-mix(in srgb,var(--device) 60%, var(--edge));box-shadow:var(--lift)}
+  .card:hover {transform:translateY(-2px);border:var(--border-active);box-shadow:var(--lift)}
   .card:hover .sprite {transform:translateY(-3px) rotate(-3deg)}
   .card:hover .chevron {color:var(--text)}
 }
@@ -128,8 +135,9 @@ dl div {padding:12px 0;border-top:1px solid var(--line)}
   .name strong {font-size:15px}
   .identity {gap:9px}
 }
-@media(max-width:760px){
-  .devices {margin-top:22px}
+@media(max-width:900px){
+  .cards {padding:0 10px 10px}
+  .compact .sprite {width:100%}
   .cards,.cards.compact {grid-template-columns:100%;gap:10px}
   .card {grid-template-columns:66px minmax(0,1fr) auto;column-gap:11px;row-gap:4px;padding:14px 15px}
   .identity,.name {display:contents}
@@ -137,7 +145,7 @@ dl div {padding:12px 0;border-top:1px solid var(--line)}
   .name strong {grid-area:1/2;font-size:16px}
   .name .status-pill {grid-area:1/3;align-self:center;justify-self:end;padding:3px 8px;font-size:11px}
   .chevron,.activity .eyebrow {display:none}
-  .activity {grid-column:2/-1;font-size:13px}
+  .activity {grid-column:2/-1;font-size:13px;padding:4px 7px}
   .bottom {grid-column:2/-1;padding:0;border:0;font-size:11px;justify-content:flex-start}
   .bottom svg.lucide {width:13px;height:13px}
 }

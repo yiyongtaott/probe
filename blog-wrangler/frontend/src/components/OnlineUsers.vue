@@ -1,4 +1,5 @@
 <script setup>
+import WindowCard from './WindowCard.vue'
 import { computed } from 'vue'
 import { UsersRound, RefreshCw, UserRoundPen } from '@lucide/vue'
 import { useHeartbeat } from '../composables/useHeartbeat'
@@ -14,7 +15,7 @@ const recent = computed(() => visitorStats.value.recentVisitors.filter(v =>
 </script>
 
 <template>
-  <section aria-labelledby="visitors-heading">
+  <WindowCard path="~/net/visitors.sock" aria-labelledby="visitors-heading">
     <div class="space section-heading">
       <h2 class="title" id="visitors-heading"><UsersRound />访客</h2>
       <button class="text-action" @click="$emit('settings','profile')"><UserRoundPen />我的昵称与头像</button>
@@ -40,11 +41,11 @@ const recent = computed(() => visitorStats.value.recentVisitors.filter(v =>
         <VisitorRow v-for="v in recent" :key="v.hash" :visitor="v" />
       </div>
     </div>
-  </section>
+  </WindowCard>
 </template>
 
 <style scoped>
-section {min-width:0;display:flex;flex-direction:column}
+.wm {min-width:0;display:flex;flex-direction:column}
 .section-heading {min-height:36px}
 .visitor-panel {flex:auto;padding-bottom:10px;min-height:0}
 .metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px;padding-bottom:19px;border-bottom:1px solid var(--line)}

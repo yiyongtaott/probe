@@ -1,4 +1,5 @@
 <script setup>
+import WindowCard from './WindowCard.vue'
 import { ref, nextTick, watch } from 'vue'
 import { MessageSquare, SendHorizontal, ArrowDown, Pencil } from '@lucide/vue'
 import { chatState } from '../composables/useChat'
@@ -14,7 +15,7 @@ const {
 const showChat = ref(true)
 const timeline = ref(null)
 const input = ref(null)
-const time = ms => formatBeijing(ms).slice(5,16)
+const time = ms => formatBeijing(ms).slice(11,19)
 
 function showLatest() {
   if (timeline.value) timeline.value.scrollTop = timeline.value.scrollHeight
@@ -29,7 +30,7 @@ function send() {
 </script>
 
 <template>
-  <section class="chat" aria-labelledby="chat-heading">
+  <WindowCard path="~/tty/chat.log" id="chat" class="chat" aria-labelledby="chat-heading">
     <div class="space section-heading">
       <h2 class="title" id="chat-heading"><MessageSquare />聊天室</h2>
       <div class="tabs inline">
@@ -41,11 +42,8 @@ function send() {
       <div v-show="showChat" class="conversation scrollable" ref="logContainerRef" @scroll="handleScroll" role="log" aria-label="聊天消息" tabindex="0">
         <p v-if="!chatMessages.length" class="state">还没有消息</p>
         <article v-for="item in chatMessages" :key="item.id" :class="{own:item.sessionId && item.sessionId===sessionId}">
-          <div class="byline inline">
-            <strong class="ellipsis">{{item.user || '访客'}}</strong>
-            <time>{{time(item.timestamp)}}</time>
-          </div>
-          <p>{{item.message}}</p>
+          <time :title="formatBeijing(item.timestamp)">[{{time(item.timestamp)}}]</time>
+          <strong>&lt;{{item.user || '访客'}}&gt;</strong> : <p>{{item.message}}</p>
         </article>
       </div>
       <div v-show="!showChat" class="conversation scrollable" ref="timeline" aria-label="设备动态" tabindex="0">
@@ -53,7 +51,7 @@ function send() {
         <div v-for="item in realtimeMessages" :key="item.device+'-'+item.timestamp" class="event">
           <div class="space">
             <strong class="device-key" :style="{'--device':getDeviceColor(item.device)}">{{getDeviceName(item.device)}}</strong>
-            <time>{{time(item.timestamp)}}</time>
+            <time :title="formatBeijing(item.timestamp)">[{{time(item.timestamp)}}]</time>
           </div>
           <p>{{item.status}}</p>
         </div>
@@ -73,7 +71,7 @@ function send() {
         <p v-if="sendError" role="alert" class="error">{{sendError}}</p>
       </div>
     </div>
-  </section>
+  </WindowCard>
 </template>
 
 <style scoped>
@@ -84,16 +82,13 @@ function send() {
 .tabs [aria-pressed=true] {color:var(--accent);background:var(--surface);box-shadow:var(--shadow)}
 .panel {display:flex;flex-direction:column;gap:14px;min-height:390px;height:0;flex:1 0 390px}
 .conversation {min-height:0;flex:1 1 0px;padding-right:10px;margin-right:-10px;overflow-wrap:anywhere;scrollbar-gutter:stable}
-article {display:flex;align-items:flex-start;flex-direction:column;gap:6px}
-article+article {margin-top:16px}
-.byline {font-size:12px;max-width:100%;color:var(--muted);gap:11px}
-.byline strong {color:var(--soft)}
+article {font:13px/1.8 var(--mono);padding:6px 0}
+article + article {border-top:1px dashed var(--line)}
+article strong {color:var(--accent-arch);margin-left:6px}
 time {white-space:nowrap;font-size:11px;color:var(--muted)}
-article p {background:var(--raised);border-radius:4px 13px 13px 13px;padding:9px 13px;max-width:89%;white-space:pre-wrap}
-.own {align-items:flex-end}
-.own p {background:var(--tint);border-radius:13px 4px 13px 13px}
-.own .byline strong {color:var(--accent)}
-.event {padding:12px 0}
+article p {display:inline;white-space:pre-wrap}
+.own strong {color:var(--accent)}
+.event {padding:9px 0;font:13px/1.65 var(--mono);color:var(--warn)}
 .event+.event {border-top:1px solid var(--line)}
 .event p {color:var(--soft);margin-top:5px}
 .composer {padding-top:12px;border-top:1px solid var(--line)}

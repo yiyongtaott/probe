@@ -82,7 +82,7 @@ async function mock(route) {
     })
     return route.fulfill({contentType:'text/html; charset=utf-8',body:html})
   }
-  if (p==='/' || p.startsWith('/assets/') || p==='/probe.svg') {
+  if (p==='/' || p.startsWith('/assets/') || p.startsWith('/wallpapers/') || p==='/probe.svg') {
     return route.fulfill({path:path('../dist'+(p==='/' ? '/index.html':p))})
   }
   requests.push(p)
@@ -145,12 +145,12 @@ async function checkLayout(page,width,mode) {
       main:box('main').width,
       nav:box('nav').bottom,
       hero:box('.hero').height,
-      landscape:getComputedStyle(document.querySelector('.landscape')).backgroundImage,
+      landscape:document.querySelector('.wall img:last-child').src,
     }
   })
   assert.ok(layout.width<=width, 'Overflow at '+width+' '+JSON.stringify(layout))
   assert.ok(layout.height>1700 && layout.main>width*.4 && layout.chat<710 && layout.hero>140, JSON.stringify(layout))
-  if (width<=760) assert.equal(Math.round(layout.nav),844)
+  assert.ok(layout.nav<=110, 'Waybar should fit above content at '+width)
   assert.match(layout.landscape,mode==='light'?/daylight/:/twilight/)
 }
 async function capture(page,name) {
@@ -190,6 +190,27 @@ try {
   await page.locator('.visitor-row').first().waitFor()
   await page.locator('.history-table tbody tr').first().waitFor()
   await page.locator('.plot').waitFor()
+  await btn('收起看板娘').click()
+  await btn('展开看板娘').click()
+  await btn('切换壁纸').click()
+  await page.locator('.wall img[src$="daylight.webp"]').waitFor()
+  await btn('切换壁纸').click()
+  await page.locator('.wall img[src$="winter.webp"]').waitFor()
+  await btn('切换壁纸').click()
+  await show('about')
+  await show('chat')
+  const y = await page.evaluate(()=>scrollY)
+  // Click the sticky control in place. Locator.click can scroll it below scroll-padding first.
+  const eye = await btn('赏图').boundingBox()
+  await page.mouse.click(eye.x+eye.width/2,eye.y+eye.height/2)
+  assert.equal(await page.locator('main').evaluate(el=>!!el.closest('[inert]')),true)
+  await capture(page,'zen')
+  await page.keyboard.press('Escape')
+  await btn('赏图').waitFor()
+  assert.equal(await page.evaluate(()=>scrollY),y)
+  await show('overview')
+  await page.evaluate(()=>window.scrollTo(0,0))
+  await page.mouse.move(1,1)
   const heavy = ['/api/history','/api/activity-stats','/api/sleep','/api/daily-summary','/api/visitor-stats']
   await page.waitForFunction(()=>document.querySelectorAll('.visitor-row').length===4)
   assert.deepEqual(heavy.map(count),[1,1,1,1,1])
@@ -251,6 +272,7 @@ try {
   assert.equal(count('/api/ai-summary'),1,'Opening the current summary should reuse the result')
   await close()
   await show('statistics')
+  await capture(page,'statistics')
   const share = page.locator('.share').first()
   await share.tap()
   assert.equal(await share.getAttribute('aria-pressed'),'true')
@@ -273,6 +295,7 @@ try {
   await computer.check()
   assert.equal(count('/api/sleep'),2)
   await show('visitors')
+  await capture(page,'visitors')
   await btn('设备动态').click()
   await page.locator('.event').first().waitFor()
   await btn('消息').click()

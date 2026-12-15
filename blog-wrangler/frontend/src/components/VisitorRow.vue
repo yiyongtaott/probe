@@ -18,7 +18,7 @@ function clock(ms) {
       <VisitorAvatar :id="visitor.id || visitor.hash" :version="visitor.avatarVersion" :preset="visitor.preset" />
       <div class="profile">
         <div class="inline">
-          <strong class="ellipsis" :title="visitor.userName">{{visitor.userName}}</strong>
+          <strong class="ellipsis" :title="visitor.userName">&lt;{{visitor.userName}}&gt;</strong>
           <span v-if="visitor.isSelf" class="self">本机</span>
         </div>
         <div v-if="visitor.ip" class="ip">
@@ -28,7 +28,7 @@ function clock(ms) {
       <span v-if="live" class="status-pill" :class="{live:visitor.state==='foreground'}">
         <i class="dot"></i>{{states[visitor.state] || states.unknown}}
       </span>
-      <time v-else class="description">{{formatBeijing(visitor.lastSeen).slice(5,16)}}</time>
+      <time v-else class="description">[{{formatBeijing(visitor.lastSeen).slice(5,19)}}]</time>
     </div>
     <dl class="times">
       <div v-for="(label,key) in labels" :key="key">
@@ -40,14 +40,15 @@ function clock(ms) {
 </template>
 
 <style scoped>
-.visitor-row {padding:13px 0}
+.visitor-row {padding:10px 0}
 .visitor-row + .visitor-row {border-top:1px solid var(--line)}
 .identity {display:flex;gap:11px;align-items:center}
+.profile strong {font:600 13px var(--mono);color:var(--accent-arch)}
 .profile {flex:1;min-width:0}
 .profile .inline {max-width:100%}
 .self {font-size:11px;color:var(--accent);white-space:nowrap}
 .ip {color:var(--muted);font-size:12px;overflow-wrap:anywhere}
-.times {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:12px 0 0 51px}
+.times {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:7px 0 0 51px}
 dt {color:var(--muted);font-size:12px;white-space:nowrap}
 dd {color:var(--soft);font-size:14px;font-weight:600;margin-top:1px;letter-spacing:.01em}
 @media(max-width:1130px) { .times {margin-left:0} }

@@ -1,4 +1,5 @@
 <script setup>
+import WindowCard from './WindowCard.vue'
 import { computed, ref, watch } from 'vue'
 import { Cloud } from '@lucide/vue'
 import { authHeaders, authState } from '../composables/useAuth'
@@ -45,7 +46,7 @@ watch(authToken,load,{flush:'sync',immediate:true})
 </script>
 
 <template>
-  <section v-if="authToken" id="resources" class="section" aria-labelledby="resources-heading">
+  <WindowCard path="~/cloudflare/usage.json" v-if="authToken" id="resources" class="section" aria-labelledby="resources-heading">
     <div class="space section-heading">
       <h2 id="resources-heading" class="title"><Cloud />后台资源 · Cloudflare</h2>
       <span v-if="data?.stale" class="description">上次可用数据</span>
@@ -66,7 +67,7 @@ watch(authToken,load,{flush:'sync',immediate:true})
         </div>
       </article>
     </div>
-  </section>
+  </WindowCard>
 </template>
 
 <style scoped>

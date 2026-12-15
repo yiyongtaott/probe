@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { ChevronsDown, Sparkles } from '@lucide/vue'
 import { wallpaper, MASCOT_IMG } from '../desktop'
 
-defineProps({zen:Boolean})
+defineProps({zen:Boolean,busy:Boolean})
 const collapsed = ref(false)
 const lines = ['System nominal ~', 'Hello, world!', 'All systems go!', 'Stay curious ~']
 const quote = ref('')
@@ -19,7 +19,7 @@ greet()
     <Transition name="fade"><img :src="wallpaper" :key="wallpaper" alt="" fetchpriority="high"></Transition>
   </div>
   <div class="shade" :class="{hidden:zen}" aria-hidden="true"></div>
-  <div v-if="MASCOT_IMG" class="buddy" :class="{hidden:zen}" :inert="zen">
+  <div v-if="MASCOT_IMG" class="buddy" :class="{hidden:zen}" :inert="zen || busy">
     <button v-if="collapsed" class="icon-btn" aria-label="展开看板娘" @click="collapsed=false"><Sparkles/></button>
     <template v-else>
       <button class="fold" title="收起看板娘" aria-label="收起看板娘" @click="collapsed=true"><ChevronsDown/></button>

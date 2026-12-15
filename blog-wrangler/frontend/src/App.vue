@@ -1,8 +1,9 @@
 <script setup>
-import { onMounted, onBeforeUnmount, ref, nextTick } from 'vue'
+import { onMounted, onBeforeUnmount, ref, nextTick, defineAsyncComponent } from 'vue'
 import { ArrowUp, ArrowUpRight, Eye } from '@lucide/vue'
 import DesktopDecor from './components/DesktopDecor.vue'
 import MusicPlayer from './components/MusicPlayer.vue'
+import { imageCredits } from '../media/library'
 import StatusHeader from './components/StatusHeader.vue'
 import Panorama from './components/Panorama.vue'
 import DeviceCards from './components/DeviceCards.vue'
@@ -19,7 +20,29 @@ import { useHeartbeat } from './composables/useHeartbeat'
 import { quotaWarning } from './composables/requests'
 import { useAuth } from './composables/useAuth'
 import { useAi } from './composables/useAi'
-import { gameMap } from './composables/theme'
+import { gameMap, light } from './composables/theme'
+import { spriteGameUrl } from './game-entry'
+import { createScarletTint } from './scarlet/theme'
+
+const ScarletEntry = defineAsyncComponent(() => import('./components/ScarletEntry.vue'))
+const scarletActive = ref(false), scarletLight = ref(false)
+let tint, launcher
+function beginScarlet() {
+  if (scarletActive.value) return
+  launcher = document.activeElement
+  scarletLight.value = light.value
+  tint = createScarletTint(scarletLight.value)
+  tint.apply(0)
+  scarletActive.value = true
+}
+function tintScarlet(progress) { tint?.apply(progress) }
+async function cancelScarlet() {
+  scarletActive.value = false
+  tint?.restore(); tint = null
+  await nextTick()
+  if (launcher?.isConnected) launcher.focus({preventScroll:true})
+}
+function enterGame() { location.assign(spriteGameUrl(scarletLight.value)) }
 
 const zen = ref(false)
 const restore = ref(null)
@@ -31,6 +54,7 @@ async function toggleZen() {
 }
 
 function onEscape(event) {
+  if (scarletActive.value && event.key === 'Escape') return cancelScarlet()
   if (zen.value && event.key === 'Escape') toggleZen()
 }
 
@@ -45,7 +69,8 @@ function pause() {
   clearInterval(syncTimer)
   syncTimer = null
 }
-function resume() {
+function resume(event) {
+  if (event?.type === 'pageshow' && event.persisted) cancelScarlet()
   if (document.hidden) return pause()
   if (syncTimer) return
   chatState.syncAllData()
@@ -69,6 +94,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  tint?.restore()
   if (gameMap) return
   pause()
   window.removeEventListener('keydown', onEscape)
@@ -80,13 +106,13 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <DesktopDecor v-if="!gameMap" :zen="zen" />
+  <DesktopDecor v-if="!gameMap" :zen="zen" :busy="scarletActive" />
   <button v-if="zen" class="btn restore" ref="restore" @click="toggleZen"><Eye/>还原界面</button>
-  <div class="workspace" :inert="zen">
+  <div class="workspace" :class="{'zen-hidden':zen}" :inert="zen || scarletActive">
     <a class="skip" href="#devices">跳至设备状态</a>
     <StatusHeader @zen="toggleZen" @settings="openSettings" />
     <main class="shell">
-      <Panorama />
+      <Panorama @destroy="beginScarlet" />
       <p v-if="quotaWarning" role="alert" class="notice">{{ quotaWarning }}</p>
       <DeviceCards />
       <DailyBrief />
@@ -100,19 +126,26 @@ onBeforeUnmount(() => {
     </main>
     <footer class="shell space">
       <a href="https://yiyongtaott.github.io/.yyt/" class="inline">© FlandreTiamat <ArrowUpRight /></a>
-      <a v-if="!gameMap" href="/wallpapers/credits.txt" class="credits">Kiki · Tyson Tan · CC BY-SA 4.0</a>
+      <a v-if="!gameMap" :href="imageCredits" class="credits">Kiki · Tyson Tan · CC BY-SA 4.0</a>
       <a class="inline" href="#overview">回到顶部 <ArrowUp /></a>
     </footer>
-    <MusicPlayer v-if="!gameMap" />
+    <MusicPlayer v-if="!gameMap" @settings="openSettings" />
     <SettingsDialog v-if="!gameMap" ref="settings" />
   </div>
+  <Teleport to="body">
+    <ScarletEntry v-if="scarletActive" embedded :is-light="scarletLight" @progress="tintScarlet" @cancel="cancelScarlet" @complete="enterGame" />
+  </Teleport>
 </template>
 
 <style scoped>
 .workspace {transition:opacity .32s;padding-top:12px}
-.workspace[inert] {pointer-events:none;opacity:0}
+.workspace[inert] {pointer-events:none}
+.workspace.zen-hidden {opacity:0}
 .restore {position:fixed;top:16px;right:16px;z-index:30;background:var(--top)}
 :global(html:has(.restore)) {overflow:hidden}
+:global(html:has(.inline-scene)) {overflow:hidden}
+:global(.scarlet-tinting .workspace *) {transition:none!important;animation-play-state:paused!important}
+:global(.scarlet-tinting .workspace) {--frost:none}
 
 footer {flex-wrap:wrap}
 .credits {font:11px var(--mono)}

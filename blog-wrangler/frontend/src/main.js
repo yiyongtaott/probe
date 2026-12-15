@@ -1,8 +1,9 @@
-import { createApp } from 'vue'
+import { createApp, defineAsyncComponent } from 'vue'
 import App from './App.vue'
 import './styles/custom.css'
 
-const app = createApp(App)
+const entry = /^\/scarlet-entry\/?$/.test(location.pathname)
+const app = createApp(entry ? defineAsyncComponent(() => import('./components/ScarletEntry.vue')) : App)
 app.config.errorHandler = (error, _component, context) => {
   console.error(error, context)
   if (document.getElementById('app-error')) return

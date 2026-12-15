@@ -10,6 +10,7 @@ Cloudflare Worker API and Vue 3 dashboard for cross-device activity monitoring, 
 | `src/worker-core.js` | API handlers, route dispatch, D1 access, session merging, and scheduled cleanup. |
 | `src/statistics.js` | Daily settlement, historical corrections, backfill and chart queries. |
 | `frontend/src/` | Vue components and composables for the [dashboard](docs/DASHBOARD.md#presentation). |
+| `frontend/media/` | [Image/music catalog, artwork, and personal resource management](frontend/media/README.md). |
 | `frontend/art/` | Reproducible pixel landscapes and device sprites. |
 | `frontend/tests/` | Static asset limits and browser tests. |
 | `frontend/dist/` | Generated dashboard assets served by the `ASSETS` binding. |
@@ -60,9 +61,27 @@ npx wrangler d1 info flandre-db
 
 The main dashboard includes `frontend/src/components/MusicPlayer.vue`, a Sakura-inspired glass music dock with a rotating record, playlist, playback controls, seek bar and volume. It follows the light/dark theme and supports a compact mobile layout and reduced motion. Game-map pages omit the player.
 
-Audio URLs are declared in the component. The starter tracks are "Dreams Become Real" and "Easy Lemon" by Kevin MacLeod, served directly by [Incompetech](https://incompetech.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the playlist displays attribution. Design reference: [Sakura blog theme](https://github.com/mashirozx/Sakura). This component uses original CSS and existing Lucide icons.
+The music bar displays only the track title and artist, without the station/game tagline. Main navigation labels are Chinese at every screen size.
 
-The player does not request audio until a playback action, and never proxies or stores music in the Worker, D1, KV, R2, or the static asset deployment. Only its small UI code is bundled with the frontend. Volume is stored locally in the browser; audio is not cached by application code. Replace the track list with authorized HTTPS audio links as needed. Prefer origins supporting byte-range requests, and verify browser playback and hotlink restrictions. Source failures show a retry/switch-track message rather than triggering a backend fallback.
+Images and music metadata are managed together in [`frontend/media/`](frontend/media/README.md). The default playlist contains seven tracks from Steam App 2873080. "A Joyful Moment" is the initial selection and first track; "ED The Final Act" is the last default track. Between them are "Unease", "Mind's Journey", "Time for Small Talk", "Just You" and "May This Moment Last Forever". The user confirmed Unease after listening and specified the new first/last tracks through [this Bilibili soundtrack collection](https://www.bilibili.com/video/BV1n9gwzHEXD/). Personal audio can still be added in settings. Design reference: [Sakura blog theme](https://github.com/mashirozx/Sakura).
+
+The `图片与音乐` settings tab accepts personal HTTPS links and local image/audio files. Links persist only in the current browser; local files last until refresh and are not uploaded. The player does not request audio before a playback action and never proxies or stores music in Worker, D1, KV, R2, or Static Assets. Only its UI and catalog metadata are bundled. See the resource guide for adding artwork and music for all visitors.
+
+The playlist includes a direct resource-management action and scrolls within the available screen height. Selection follows the song's ID, so removing an earlier personal song preserves the current track. A separate `/visual-preview.html` page compares official illustration and color directions without changing the main dashboard; its images remain external.
+
+## Scarlet game entrance
+
+The `摧毁本站` button plays the lazy-loaded `ScarletEntry.vue` directly over the current dashboard. Its transparent scene preserves the visible page while `src/scarlet/theme.js` continuously blends the actual card, navigation, player and wallpaper colors toward a scarlet palette. It samples the two palettes once, then drives paused Web Animations on visible elements from the scene clock, avoiding per-frame invalidation of inherited palette variables throughout off-screen charts. The saved light/dark preference stays intact. Escape or the cancel action restores the palette and launcher focus; keyboard focus remains within the scene during playback. The sequence enters the existing Sprite Fusion game in the same tab after about 8.5 seconds of visible playback, preserving the public anonymous `/map-dark` or `/map-light` snapshot as its game target. Returning through the browser's back/forward cache restores the original dashboard colors. Timing begins after the first rendered frames and pauses while the tab is hidden. A skip link is available throughout.
+
+The animation depicts scarlet mist, crystal wings, a targeted eye, and a fractured boundary. Use `/scarlet-entry?theme=dark&preview=1&motion=full` for a separate persistent preview with replay and an explicit game link. The dashboard launcher requests full animation; a visible control allows reduced motion. Direct entry URLs without `motion=full` honor the system preference while preserving the same viewing time. Embedded playback preserves the dashboard's title and robots metadata. This is a themed interpretation, not a claim about the original story's cause of the Scarlet Mist Incident.
+
+The external game currently provides no supported destruction-progress or theme-control interface to this dashboard, and its frame policy excludes the public dashboard origin. Consequently, in-game color recovery based on real destruction progress is not implemented. Loading/extraction progress is not used as a substitute. See [integration findings and limitations](docs/SCARLET-GAME-INTEGRATION.md).
+
+The entrance is rendered on every animation frame from one continuous clock. `src/scarlet/renderer.js` draws procedural fog, embers, lens movement and an expanding shockwave with WebGL2, with a Canvas 2D fallback. `src/scarlet/choreography.js` continuously reveals the wings, rotates the magic circles, targets and collapses the eye, grows crack paths and disperses shards. Four stage classes only control status text. Background resolution is bounded and can decrease after sustained slow frames; vector art and UI remain sharp. There are no new image/audio files or database calls.
+
+Architecture reference: [FrostNovaOrg/world-execute-web](https://github.com/FrostNovaOrg/world-execute-web), commit `29aefca50e40c14498420e1c6e1f3a1037727e17`, whose README credits Claude Opus 5.5 Max. The separate local checkout is at `../reference-world-execute-web/` and is not part of this dashboard's Git commit or deployment. The reviewed parts are `src/player/player.js` (frame clock), `src/engine/timeline.js` and `math.js` (time sampling and interpolation), and `src/player/quality.js` (resolution budgets). The dashboard renderer is independently implemented and does not import the reference project, its assets, music or scene code.
+
+After building, run `npm --prefix frontend run test:ui` and `node frontend/tests/scarlet-entry.mjs` with Wrangler available on port 8787; set `PROBE_CHANNEL=msedge` when using the installed Edge browser. Dashboard tests verify same-page playback, visible underlying content, continuous palette changes in both themes, focus containment, cancellation, metadata preservation, restoration after cached navigation and both same-tab game destinations. The standalone test checks replay, responsive layouts, full viewing time, visibility pause/resume, actual pixel changes within a status stage even with system CSS animation reduced, the Canvas fallback and the absence of dashboard API requests. External game navigation is intercepted in both suites.
 
 ## Configuration and deployment
 
@@ -70,7 +89,7 @@ The checked-in configuration names the Worker `blog`, uses compatibility date `2
 
 Clients and frontend metadata reference [the public dashboard](https://flandretiamat.dpdns.org/). Cloudflare manages the custom domain mapping outside `wrangler.jsonc`.
 
-For this release, confirm D1 migrations through `0009_visitor_visit.sql` have been applied before publishing. Build the dashboard and deploy the Worker with existing variables preserved.
+Before publishing, verify that the live D1 schema supports migrations through `0009_visitor_visit.sql`. Migration tracking can differ from the schema after manual updates; inspect existing columns before repeating non-idempotent `ALTER TABLE` statements. This frontend release required no schema changes. Build the dashboard and deploy the Worker with existing variables preserved.
 
 ```powershell
 Push-Location frontend
@@ -83,6 +102,8 @@ Deployment and D1 migration are separate operations. A normal frontend change do
 
 ## Further reading
 
+- [2026-12-16 release and production verification](docs/RELEASE-2026-12-16.md)
+- [Site review, visual material sources, and suggested features](docs/SITE-REVIEW-2026-12-16.md)
 - [API, storage, validation, and troubleshooting](docs/DEVELOPMENT.md)
 - [Dashboard analytics, presence, and deployment configuration](docs/DASHBOARD.md)
 - [SEO maintenance](seo.md)

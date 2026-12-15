@@ -13,14 +13,14 @@ const { lastSyncTime, syncFailed } = chatState
 const live = computed(() => displayNodes.value.filter(d => d.isOnline).length)
 const { authToken, authName } = authState()
 const links = computed(() => [
-  { id:'overview', label:'Monitor', name:'概览', icon:LayoutGrid },
-  { id:'history', label:'History', name:'历史', icon:History },
-  { id:'statistics', label:'Stats', name:'统计', icon:ChartNoAxesCombined },
-  { id:'sleep', label:'Sleep', name:'睡眠', icon:MoonStar },
-  { id:'visitors', label:'Visitors', name:'访客', icon:UsersRound },
-  { id:'chat', label:'Chat', name:'聊天', icon:MessagesSquare },
-  { id:'about', label:'About', name:'档案', icon:Contact },
-  ...(authToken.value ? [{ id:'resources', label:'CF', name:'资源', icon:Cloud }] : []),
+  { id:'overview', name:'概览', icon:LayoutGrid },
+  { id:'history', name:'历史', icon:History },
+  { id:'statistics', name:'统计', icon:ChartNoAxesCombined },
+  { id:'sleep', name:'睡眠', icon:MoonStar },
+  { id:'visitors', name:'访客', icon:UsersRound },
+  { id:'chat', name:'聊天', icon:MessagesSquare },
+  { id:'about', name:'档案', icon:Contact },
+  ...(authToken.value ? [{ id:'resources', name:'资源', icon:Cloud }] : []),
 ].filter(link => !gameMap || ['overview','history','statistics','sleep'].includes(link.id)))
 const active = ref('overview')
 const toggleLabel = computed(() => light.value ? '切换到深色' : '切换到浅色')
@@ -78,7 +78,7 @@ onUnmounted(() => {
       <nav aria-label="主导航">
         <a v-for="(item,index) in links" :key="item.id" :href="'#'+item.id"
           :aria-current="active===item.id ? 'location' : undefined" :title="item.name" class="inline">
-          <component :is="item.icon" /><span class="number">0{{index+1}}</span><span class="label">{{item.label}}</span><span class="cn">{{item.name}}</span>
+          <component :is="item.icon" /><span class="number">0{{index+1}}</span><span class="label">{{item.name}}</span>
         </a>
       </nav>
       <div v-if="!gameMap" class="actions inline">
@@ -111,7 +111,7 @@ nav a:not([aria-current]):hover {color:var(--text);background:var(--raised)}
 nav [aria-current] {color:var(--accent-ink);background:var(--accent);box-shadow:0 0 14px -5px var(--accent-glow)}
 .number {font-size:11px}
 nav a:not([aria-current]) .number {color:var(--accent-arch)}
-nav svg,.cn {display:none}
+nav svg {display:none}
 .actions {gap:2px}
 .counter {padding:6px 10px;background:var(--raised);border-radius:12px;margin-right:7px}
 .counter.live {color:var(--green);background:var(--green-soft)}
@@ -120,8 +120,6 @@ nav svg,.cn {display:none}
 @media(max-width:1330px) {nav a {padding:8px 6px}.bar{font-size:12px}}
 @media(max-width:1160px) {
   nav a {gap:4px}
-  .label {display:none}
-  .cn {display:block}
 }
 @media(max-width:1010px) {
   .number {display:none}

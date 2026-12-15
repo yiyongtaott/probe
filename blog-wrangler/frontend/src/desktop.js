@@ -1,15 +1,12 @@
 import { computed, ref } from 'vue'
 import { light } from './composables/theme'
+import { images, darkImage, lightImage, mascotImage, selectedImage } from '../media/library'
 
-// Paths are relative to public/. The first two entries are the dark and light defaults.
-export const WALLPAPERS = [
-  '/wallpapers/twilight.webp',
-  '/wallpapers/daylight.webp',
-  '/wallpapers/winter.webp',
-]
-export const MASCOT_IMG = '/wallpapers/mascot.webp'
+export const MASCOT_IMG = mascotImage
 const offset = ref(0)
-export const wallpaper = computed(() => WALLPAPERS[(Number(light.value) + offset.value) % WALLPAPERS.length])
+const rotation = computed(() => [...new Set([darkImage, lightImage, ...images.value.map(item => item.url)].filter(Boolean))])
+export const wallpaper = computed(() => selectedImage.value || rotation.value[(Number(light.value) + offset.value) % rotation.value.length])
 export function nextWallpaper() {
-  offset.value = (offset.value + 1) % WALLPAPERS.length
+  selectedImage.value = ''
+  offset.value = (offset.value + 1) % rotation.value.length
 }

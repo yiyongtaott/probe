@@ -1,0 +1,72 @@
+{
+  "images": {
+    "dark": "twilight.webp",
+    "light": "daylight.webp",
+    "mascot": "mascot.webp"
+  },
+  "music": [
+    {
+      "id": "noexistencen-joyful-moment",
+      "title": "A Joyful Moment",
+      "artist": "Fontainebleau",
+      "mood": "不/存在的你，和我 · 游戏原声",
+      "url": "https://music.163.com/song/media/outer/url?id=2697688537.mp3",
+      "creditUrl": "https://music.163.com/#/song?id=2697688537",
+      "sourceUrl": "https://www.bilibili.com/video/BV1n9gwzHEXD/?p=1"
+    },
+    {
+      "id": "noexistencen-unease",
+      "title": "Unease",
+      "artist": "Fontainebleau",
+      "mood": "不/存在的你，和我 · 游戏原声",
+      "url": "https://music.163.com/song/media/outer/url?id=2697687940.mp3",
+      "creditUrl": "https://music.163.com/#/song?id=2697687940",
+      "sourceUrl": "https://store.steampowered.com/app/2873080/_/?l=schinese"
+    },
+    {
+      "id": "noexistencen-minds-journey",
+      "title": "Mind's Journey",
+      "artist": "Fontainebleau",
+      "mood": "不/存在的你，和我 · 游戏原声",
+      "url": "https://music.163.com/song/media/outer/url?id=2697688541.mp3",
+      "creditUrl": "https://music.163.com/#/song?id=2697688541",
+      "sourceUrl": "https://store.steampowered.com/app/3639130/"
+    },
+    {
+      "id": "noexistencen-small-talk",
+      "title": "Time for Small Talk",
+      "artist": "Fontainebleau",
+      "mood": "不/存在的你，和我 · 游戏原声",
+      "url": "https://music.163.com/song/media/outer/url?id=2697687939.mp3",
+      "creditUrl": "https://music.163.com/#/song?id=2697687939",
+      "sourceUrl": "https://store.steampowered.com/app/3639130/"
+    },
+    {
+      "id": "noexistencen-just-you",
+      "title": "Just You",
+      "artist": "Fontainebleau",
+      "mood": "不/存在的你，和我 · 游戏原声",
+      "url": "https://music.163.com/song/media/outer/url?id=2697687937.mp3",
+      "creditUrl": "https://music.163.com/#/song?id=2697687937",
+      "sourceUrl": "https://store.steampowered.com/app/3639130/"
+    },
+    {
+      "id": "noexistencen-moment",
+      "title": "May This Moment Last Forever",
+      "artist": "Fontainebleau",
+      "mood": "不/存在的你，和我 · 游戏原声",
+      "url": "https://music.163.com/song/media/outer/url?id=2697687938.mp3",
+      "creditUrl": "https://music.163.com/#/song?id=2697687938",
+      "sourceUrl": "https://store.steampowered.com/app/3639130/"
+    },
+    {
+      "id": "noexistencen-final-act",
+      "title": "ED The Final Act",
+      "artist": "Fontainebleau",
+      "mood": "不/存在的你，和我 · 游戏原声",
+      "url": "https://music.163.com/song/media/outer/url?id=2697688545.mp3",
+      "creditUrl": "https://music.163.com/#/song?id=2697688545",
+      "sourceUrl": "https://www.bilibili.com/video/BV1n9gwzHEXD/?p=5"
+    }
+  ]
+}

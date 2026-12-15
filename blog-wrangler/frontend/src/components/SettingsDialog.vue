@@ -6,6 +6,7 @@ import { useHeartbeat } from '../composables/useHeartbeat'
 import { useAi } from '../composables/useAi'
 import OverlayDialog from './OverlayDialog.vue'
 import AiSettings from './AiSettings.vue'
+import MediaSettings from './MediaSettings.vue'
 
 const auth = useAuth()
 const { authName, authUser, authPass, authToken, authLoading, authStatus, authDevice } = auth
@@ -20,6 +21,7 @@ const tabs = [
   { name:'account', label:'账号', icon:UserRound },
   { name:'profile', label:'昵称与头像', icon:Camera },
   { name:'ai', label:'AI 模型', icon:Sparkles },
+  { name:'media', label:'图片与音乐', icon:Camera },
 ]
 function select(tab) {
   active.value = tab
@@ -99,11 +101,12 @@ defineExpose({ open })
       <p v-else-if="feedback" class="inline success" role="status"><Check />{{feedback}}</p>
     </div>
     <AiSettings v-if="active==='ai'" />
+    <MediaSettings v-if="active==='media'" />
   </OverlayDialog>
 </template>
 
 <style scoped>
-.options {display:flex;background:var(--recess);padding:4px;border-radius:13px;gap:4px;margin-bottom:21px}
+.options {display:flex;flex-wrap:wrap;background:var(--recess);padding:4px;border-radius:13px;gap:4px;margin-bottom:21px}
 .options button {flex:auto;justify-content:center;padding:9px 2px;font-weight:600;font-size:13px;color:var(--muted);border-radius:9px}
 .options svg.lucide {width:16px;height:16px}
 .options [aria-pressed=true] {color:var(--accent);background:var(--raised);box-shadow:var(--shadow)}

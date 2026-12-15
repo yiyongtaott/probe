@@ -2,16 +2,12 @@
 import WindowCard from './WindowCard.vue'
 import { wallpaper, MASCOT_IMG } from '../desktop'
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
-import { CalendarDays, UsersRound, ChevronRight, Gamepad2, ArrowUpRight } from '@lucide/vue'
+import { CalendarDays, UsersRound, ChevronRight, Gamepad2, Sparkles } from '@lucide/vue'
 import { useHeartbeat } from '../composables/useHeartbeat'
 import { chatState } from '../composables/useChat'
-import { light, gameMap, snapshot } from '../composables/theme'
+import { gameMap, snapshot } from '../composables/theme'
 
-const gameUrl = computed(() => {
-  const url = new URL('https://destroy.spritefusion.com/x?from=badge')
-  url.searchParams.set('url', 'flandretiamat.dpdns.org/map-' + (light.value ? 'light' : 'dark'))
-  return url.href
-})
+defineEmits(['destroy'])
 
 const { onlineCount } = useHeartbeat()
 const { lastSyncTime, syncFailed } = chatState
@@ -55,10 +51,10 @@ onBeforeUnmount(() => {
       </span>
       <span class="inline date"><CalendarDays />{{ date }}</span>
       <a v-if="!gameMap" class="inline" href="#visitors"><UsersRound />{{ onlineCount==='—' ? '访客' : onlineCount+' 人在线' }}<ChevronRight /></a>
-      <a v-if="!gameMap" class="play inline" :href="gameUrl" target="_blank" rel="noopener noreferrer"
-        aria-label="摧毁本站，在新标签页打开 Sprite Fusion 游戏" title="在新标签页打开 Sprite Fusion 游戏">
-        <Gamepad2 />摧毁本站<ArrowUpRight />
-      </a>
+      <button v-if="!gameMap" class="play inline" @click="$emit('destroy')"
+        aria-label="摧毁本站，释放芙兰朵露的能力，在当前页面播放动画" title="芙兰朵露 · 摧毁一切程度的能力">
+        <Gamepad2 /><span>摧毁本站<small>芙兰朵露 · 禁忌解放</small></span><Sparkles />
+      </button>
     </div>
   </WindowCard>
 </template>
@@ -83,8 +79,9 @@ h1 {font-size:clamp(24px,3vw,38px);letter-spacing:-.04em}
 .meta a svg:last-child {width:13px}
 .signal {color:var(--warn)}
 .ready {color:var(--green)}
-.play {margin-left:auto;color:var(--accent);padding:4px 9px;background:var(--tint);border-radius:7px}
-.play:hover {box-shadow:0 0 0 1px var(--accent)}
+.play {margin-left:auto;color:var(--accent);padding:6px 10px;background:var(--tint);border:1px solid color-mix(in srgb,var(--accent) 28%,transparent);border-radius:9px}
+.play small {display:block;font:10px/1.5 var(--sans);letter-spacing:.04em}
+.play:hover {box-shadow:0 0 0 1px var(--accent),0 0 18px var(--accent-glow)}
 .play svg.lucide {color:inherit}
 [data-map] .landscape img {transform:none}
 @media(max-width:800px){

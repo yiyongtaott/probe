@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>二次元风格素材预览 · Flandre</title>
+  <style>
+    :root{color-scheme:dark;--accent:#f38ba8;--secondary:#cba6f7;--ink:#cdd6f4;--page:#11111b;font-family:'Microsoft YaHei',system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,color-mix(in srgb,var(--accent) 16%,transparent),transparent 65%),var(--page);color:var(--ink);line-height:1.7}main{max-width:1100px;margin:auto;padding:36px 24px 50px}a{color:inherit;text-underline-offset:4px}h1{font-size:clamp(26px,4vw,40px);margin:18px 0 8px;letter-spacing:-.035em}h2,p{margin:0}header p{color:#a6adc8;max-width:720px}.eyebrow{color:var(--accent);font-size:12px;letter-spacing:.12em}.choices{display:flex;flex-wrap:wrap;gap:10px;margin:25px 0}button{font:inherit;cursor:pointer;color:inherit}.choices button{padding:10px 16px;border:1px solid #cdd6f426;border-radius:12px;background:#1e1e2e;display:flex;align-items:center;gap:9px}.choices [aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 15%,#1e1e2e)}.swatch{width:12px;height:12px;border-radius:50%;background:var(--color)}.stage{position:relative;display:grid;grid-template-columns:1.2fr .8fr;overflow:hidden;border:1px solid #cdd6f426;border-radius:24px;background:linear-gradient(135deg,#1e1e2ef5,#181825d9);box-shadow:0 20px 70px #0003;min-height:480px}.preview-content{z-index:1;padding:32px}.mini-nav{display:flex;gap:18px;font:12px monospace;color:#a6adc8}.mini-nav strong{color:var(--accent)}.name{font-size:32px;margin-top:42px}.subtitle{color:var(--accent);margin-bottom:25px}.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}.card{border:1px solid #cdd6f426;background:#11111b70;border-radius:14px;padding:16px}.card small{display:block;color:#a6adc8}.card strong{display:block;margin-top:7px;font-size:20px}.card em{font-size:12px;color:var(--secondary);font-style:normal}.music{display:flex;align-items:center;gap:12px;background:#11111b95;border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);padding:12px;border-radius:18px;margin-top:24px}.disc{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:repeating-radial-gradient(circle,#313244 0 3px,#181825 4px 6px);color:var(--accent);font-size:22px}.music small{display:block;color:#a6adc8}.play{margin-left:auto;background:var(--accent);color:#11111b;border-radius:50%;width:34px;height:34px;display:grid;place-items:center}.art{display:grid;place-items:end center;position:relative;background:radial-gradient(ellipse at 50% 65%,color-mix(in srgb,var(--accent) 24%,transparent),transparent 65%)}.art::before{content:'✧';font-size:270px;position:absolute;top:20px;right:15px;color:var(--accent);opacity:.08}.art img{z-index:1;max-width:94%;height:470px;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 10px 25px #0004)}.details{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:24px}.details article{padding:20px;border:1px solid #cdd6f426;border-radius:16px;background:#1e1e2e80}.details h2{font-size:16px;color:var(--accent);margin-bottom:8px}.details p{font-size:13px;color:#bac2de}.credit{font-size:11px;color:#a6adc8;margin-top:16px}.credit a{color:var(--ink)}.note{margin-top:24px;font-size:12px;color:#a6adc8}.back{font-size:13px}button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:4px}@media(max-width:700px){main{padding:24px 16px}.stage{grid-template-columns:1fr}.preview-content{padding:24px;max-width:100%}.art{height:280px;grid-row:1}.art img{height:280px}.name{margin-top:24px}.details{grid-template-columns:1fr}.mini-nav{flex-wrap:wrap}.choices button{flex:1;justify-content:center}}
+  </style>
+</head>
+<body>
+<main>
+  <a class="back" href="/">← 返回当前网站</a>
+  <header><h1>让主页有自己的角色感</h1><p>四种素材与配色方向。点击切换，看看角色、卡片与音乐栏如何搭配；这里是独立的风格示意，不会修改你的主页。</p></header>
+  <div class="choices" aria-label="选择预览风格">
+    <button data-theme="kiki" aria-pressed="true"><span class="swatch" style="--color:#f38ba8"></span>Kiki · 粉紫桌面</button>
+    <button data-theme="miku" aria-pressed="false"><span class="swatch" style="--color:#69d6ca"></span>初音 · 青绿声景</button>
+    <button data-theme="rin" aria-pressed="false"><span class="swatch" style="--color:#f8cc72"></span>镜音铃 · 暖黄日常</button>
+    <button data-theme="luka" aria-pressed="false"><span class="swatch" style="--color:#eda4c5"></span>巡音 · 玫粉夜色</button>
+  </div>
+  <section class="stage" aria-label="风格示意">
+    <div class="preview-content"><div class="mini-nav"><strong>Flandre.Sys</strong><span>概览</span><span>收藏</span><span>日常</span></div>
+      <div class="eyebrow name">FlandreTiamat</div><p class="subtitle" id="subtitle">一张有温度的二次元桌面</p>
+      <div class="cards"><div class="card"><small>正在游玩</small><strong>不/存在的你，和我</strong><em>我的游戏收藏</em></div><div class="card"><small>今天的小目标</small><strong>专注与片刻放松</strong><em>日常记录</em></div></div>
+      <div class="music"><span class="disc">♫</span><div>Unease<small>Fontainebleau · 星夜放送</small></div><span class="play" aria-hidden="true">▶</span></div>
+      <p class="credit">示意卡片与播放图标用于展示配色；真实音乐在主页播放器中试听。</p>
+    </div>
+    <div class="art"><img id="character" src="https://krita.org/images/pages/electric_final_20240506A_kiki_03_fullbody.png" alt="Kiki 官方角色立绘"></div>
+  </section>
+  <div class="details"><article><h2 id="direction">推荐：延续当前粉紫桌面</h2><p id="description">Kiki 的机械细节与终端窗口、设备卡片协调。可先增加壁纸缩略图选择和收藏，保留目前的整体气质。</p></article><article><h2>素材来源与署名</h2><p id="credit">Kiki artwork by Tyson Tan · CC BY-SA 4.0.</p><p><a id="source" href="https://krita.org/en/about/mascot/" target="_blank" rel="noopener noreferrer">查看官方素材来源</a> · <a id="license" href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">使用条件</a></p></article></div>
+  <p class="note">图片直接来自官方外部地址，不存入本站 Worker、D1 或 KV。Piapro 原始角色立绘适用 CC BY-NC 3.0，需保留署名并用于非商业用途；其他作者的同人图需看各自的使用条件。</p>
+</main>
+<script>
+const themes={
+ kiki:{accent:'#f38ba8',secondary:'#cba6f7',image:'https://krita.org/images/pages/electric_final_20240506A_kiki_03_fullbody.png',name:'Kiki 官方角色立绘',subtitle:'一张有温度的二次元桌面',direction:'推荐：延续当前粉紫桌面',description:'Kiki 的机械细节与终端窗口、设备卡片协调。可先增加壁纸缩略图选择和收藏，保留目前的整体气质。',credit:'Kiki artwork by Tyson Tan · CC BY-SA 4.0.',source:'https://krita.org/en/about/mascot/',license:'https://creativecommons.org/licenses/by-sa/4.0/'},
+ miku:{accent:'#69d6ca',secondary:'#96b8fa',image:'https://piapro.net/intl/images/ch_img_miku.png',name:'初音未来官方原始角色立绘',subtitle:'把主页变成自己的小小音乐房间',direction:'初音：青绿与银蓝的音乐主题',description:'适合突出歌单、音乐收藏与专注计时。采用青绿点缀和银灰卡片，让角色与播放器成为视觉重点。',credit:'Hatsune Miku, © Crypton Future Media, Inc. 2007, licensed under CC BY-NC 3.0.',source:'https://piapro.net/intl/en_character.html',license:'https://piapro.net/intl/en_for_creators.html'},
+ rin:{accent:'#f8cc72',secondary:'#ffab91',image:'https://piapro.net/intl/images/ch_img_rin.png',name:'镜音铃官方原始角色立绘',subtitle:'记录每天的小小进展',direction:'镜音铃：明亮温暖的日常主题',description:'适合日常动态、游戏清单与短篇随笔。暖黄与橙色作为强调色，卡片使用清晰的深色底，保持文字可读。',credit:'Kagamine Rin, © Crypton Future Media, Inc. 2007, licensed under CC BY-NC 3.0.',source:'https://piapro.net/intl/en_character.html',license:'https://piapro.net/intl/en_for_creators.html'},
+ luka:{accent:'#eda4c5',secondary:'#bea7f6',image:'https://piapro.net/intl/images/ch_img_luka.png',name:'巡音流歌官方原始角色立绘',subtitle:'夜晚，留一点时间给自己',direction:'巡音：柔和玫粉与深紫夜色',description:'适合安静的音乐、夜间阅读和个人档案。减少背景细节，用淡淡的光晕与留白形成氛围。',credit:'Megurine Luka, © Crypton Future Media, Inc. 2009, licensed under CC BY-NC 3.0.',source:'https://piapro.net/intl/en_character.html',license:'https://piapro.net/intl/en_for_creators.html'}
+};
+document.querySelectorAll('[data-theme]').forEach(button=>button.addEventListener('click',()=>{
+ const t=themes[button.dataset.theme];document.documentElement.style.setProperty('--accent',t.accent);document.documentElement.style.setProperty('--secondary',t.secondary);
+ document.querySelectorAll('[data-theme]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+ document.getElementById('character').src=t.image;document.getElementById('character').alt=t.name;
+ ['subtitle','direction','description','credit'].forEach(id=>document.getElementById(id).textContent=t[id]);['source','license'].forEach(id=>document.getElementById(id).href=t[id]);
+}));
+</script>
+</body>
+</html>

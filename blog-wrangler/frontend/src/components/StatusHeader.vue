@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { UserRound, Sun, Moon, ArrowUpRight, Image, Eye, LayoutGrid, History, ChartNoAxesCombined, MoonStar, UsersRound, Cloud, MessagesSquare, Contact } from '@lucide/vue'
 import { authState } from '../composables/useAuth'
-import { light, gameMap } from '../composables/theme'
+import { light } from '../composables/theme'
 import { chatState } from '../composables/useChat'
 import { useSync } from '../composables/useSync'
 import { nextWallpaper } from '../desktop'
@@ -21,7 +21,7 @@ const links = computed(() => [
   { id:'chat', name:'聊天', icon:MessagesSquare },
   { id:'about', name:'档案', icon:Contact },
   ...(authToken.value ? [{ id:'resources', name:'资源', icon:Cloud }] : []),
-].filter(link => !gameMap || ['overview','history','statistics','sleep'].includes(link.id)))
+])
 const active = ref('overview')
 const toggleLabel = computed(() => light.value ? '切换到深色' : '切换到浅色')
 function toggleTheme() {
@@ -81,7 +81,7 @@ onUnmounted(() => {
           <component :is="item.icon" /><span class="number">0{{index+1}}</span><span class="label">{{item.name}}</span>
         </a>
       </nav>
-      <div v-if="!gameMap" class="actions inline">
+      <div class="actions inline">
         <a href="#devices" class="counter inline" :class="{live:live && !syncFailed}" title="在线设备" aria-label="在线设备">
           <i class="dot"/>{{ !lastSyncTime || syncFailed ? '—' : live+'/'+displayNodes.length }}
         </a>

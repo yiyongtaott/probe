@@ -1,6 +1,5 @@
 <script setup>
 import WindowCard from './WindowCard.vue'
-import { gameMap } from '../composables/theme'
 import { ref, watch, computed } from 'vue'
 import { MoonStar, Clock3 } from '@lucide/vue'
 import { API_BASE, BABY_DEVICE_ID, formatBeijing, getDeviceName, getDeviceColor } from '../utils/helpers'
@@ -122,7 +121,7 @@ function describe(p){
         </select>
         <span v-else class="device-key" :style="{'--device':getDeviceColor('phone')}">手机</span>
         <label v-for="device in ['desktop','notebook']" :key="device" class="inline">
-          <input type="checkbox" :disabled="gameMap" :value="device" v-model="computers" :style="{accentColor:getDeviceColor(device)}" />
+          <input type="checkbox" :value="device" v-model="computers" :style="{accentColor:getDeviceColor(device)}" />
           {{getDeviceName(device)}}
         </label>
       </div>

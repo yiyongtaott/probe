@@ -78,7 +78,7 @@ function summarize() {
   <WindowCard path="~/telemetry/windows.log" id="history" class="section history-panel" aria-labelledby="history-heading">
     <div class="space section-heading">
       <h2 class="title" id="history-heading"><History />活动历史</h2>
-      <div v-if="!gameMap" class="actions inline">
+      <div class="actions inline">
         <button class="icon-btn quiet" title="模型设置" aria-label="模型设置" @click="$emit('settings','ai')"><Settings2 /></button>
         <button class="btn tinted" :disabled="!devices.length" @click="summarize">
           <Sparkles />{{aiLoading?'分析中…':'AI 总结'}}
@@ -89,7 +89,7 @@ function summarize() {
       </div>
     </div>
     <div v-show="open" class="panel records" id="records">
-      <DeviceFilter v-if="!gameMap" v-model:devices="devices" v-model:range="range" />
+      <DeviceFilter v-model:devices="devices" v-model:range="range" />
       <p v-if="!devices.length" class="state">请选择要查看的设备</p>
       <p v-else-if="error && !loading" class="state" role="alert">活动历史暂时无法显示<button class="text-action" @click="go(0)">重试</button></p>
       <p v-else-if="(waiting || loading || changed) && !rows.length" class="state loading" role="status">正在读取活动历史…</p>
@@ -125,10 +125,10 @@ function summarize() {
             </tbody>
           </table>
         </div>
-        <div v-if="!gameMap" class="pager space">
+        <div class="pager space">
           <div class="inline">
             <select aria-label="每页条数" v-model="size">
-              <option v-for="n in [40,80,120,200]" :value="n" :key="n">{{n}} 条 / 页</option>
+              <option v-for="n in gameMap?[20]:[40,80,120,200]" :value="n" :key="n">{{n}} 条 / 页</option>
             </select>
             <span class="description">本页 {{rows.length}} 条</span>
           </div>

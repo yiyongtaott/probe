@@ -18,11 +18,16 @@ test('both themes reuse one anonymous, script-safe public snapshot', async t => 
   globalThis.caches = { default:{
     match:key => stored.get(key)?.clone(),
     put(key,response) {
-      assert.equal(response.headers.get('Cache-Control'),'public, max-age=300')
+      assert.equal(response.headers.get('Cache-Control'),key.includes('/art/')?'public, max-age=86400':'public, max-age=300')
       stored.set(key,response)
     }
   } }
-  const env = { metrics:{}, ASSETS:{fetch:()=>new Response('<head></head>')} }
+  const env = { metrics:{}, ASSETS:{fetch:request=>{
+    const path=new URL(request.url).pathname
+    if(path==='/') return new Response('<head></head>')
+    if(path==='/game-media.json') return Response.json({images:{light:'/assets/day.webp',dark:'/assets/night.webp',mascot:'/assets/mascot.webp'}})
+    return new Response('image',{headers:{'Content-Type':'image/webp'}})
+  }} }
   const paths = []
   const dispatch = async request => {
     const url = new URL(request.url)
@@ -34,7 +39,8 @@ test('both themes reuse one anonymous, script-safe public snapshot', async t => 
       '/api/history':{history:Array(21).fill({})},
       '/api/activity-stats':{days:{}},
       '/api/sleep':{days:[]},
-      '/api/daily-summary':{latest:{summary:'</script>$&',error:'private'},attempt:'private'}
+      '/api/daily-summary':{latest:{summary:'</script>$&',error:'private'},attempt:'private'},
+      '/api/visitor-stats':{recentVisitors:[]}
     }[url.pathname])
   }
   for (const theme of ['light','dark']) {
@@ -47,5 +53,5 @@ test('both themes reuse one anonymous, script-safe public snapshot', async t => 
     assert.equal(data['/api/history'].history.length,20)
     assert.equal(data['/api/daily-summary'].latest.summary,'</script>$&')
   }
-  assert.equal(paths.length,5)
+  assert.equal(paths.length,6)
 })

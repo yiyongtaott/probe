@@ -59,7 +59,7 @@ npx wrangler d1 info flandre-db
 
 ## Bottom music player
 
-The main dashboard includes `frontend/src/components/MusicPlayer.vue`, a Sakura-inspired glass music dock with a rotating record, playlist, playback controls, seek bar and volume. It follows the light/dark theme and supports a compact mobile layout and reduced motion. Game-map pages omit the player.
+The main dashboard includes `frontend/src/components/MusicPlayer.vue`, a Sakura-inspired glass music dock with a rotating record, playlist, playback controls, seek bar and volume. It follows the light/dark theme and supports a compact mobile layout and reduced motion. Game-map pages display the same dock as part of the captured homepage; they never load or play audio.
 
 The music bar displays only the track title and artist, without the station/game tagline. Main navigation labels are Chinese at every screen size.
 
@@ -76,6 +76,8 @@ The `摧毁本站` button plays the lazy-loaded `ScarletEntry.vue` directly over
 The animation depicts scarlet mist, crystal wings, a targeted eye, and a fractured boundary. Use `/scarlet-entry?theme=dark&preview=1&motion=full` for a separate persistent preview with replay and an explicit game link. The dashboard launcher requests full animation; a visible control allows reduced motion. Direct entry URLs without `motion=full` honor the system preference while preserving the same viewing time. Embedded playback preserves the dashboard's title and robots metadata. This is a themed interpretation, not a claim about the original story's cause of the Scarlet Mist Incident.
 
 The external game currently provides no supported destruction-progress or theme-control interface to this dashboard, and its frame policy excludes the public dashboard origin. Consequently, in-game color recovery based on real destruction progress is not implemented. Loading/extraction progress is not used as a substitute. See [integration findings and limitations](docs/SCARLET-GAME-INTEGRATION.md).
+
+The `/map-dark` and `/map-light` targets now render the homepage presentation: current artwork, avatar, mascot, full navigation, music dock, public chat and visitor panels. They remain anonymous snapshots with no login restoration, reporting, WebSocket or audio requests. Artwork comes from Static Assets through the generated `game-media.json` manifest and is embedded in the snapshot, fixing relative image URLs under the game's proxy. Original pixel landscapes are no longer imported into the Worker. See [homepage game maps](docs/GAME-MAPS.md) for caching, resource limits and verification.
 
 The entrance is rendered on every animation frame from one continuous clock. `src/scarlet/renderer.js` draws procedural fog, embers, lens movement and an expanding shockwave with WebGL2, with a Canvas 2D fallback. `src/scarlet/choreography.js` continuously reveals the wings, rotates the magic circles, targets and collapses the eye, grows crack paths and disperses shards. Four stage classes only control status text. Background resolution is bounded and can decrease after sustained slow frames; vector art and UI remain sharp. There are no new image/audio files or database calls.
 

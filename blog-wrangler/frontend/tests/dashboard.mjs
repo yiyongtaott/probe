@@ -92,11 +92,14 @@ async function mock(route) {
     return route.abort()
   }
   if (p.startsWith('/map-')) {
+    const manifest=JSON.parse(readFileSync(path('../dist/game-media.json'),'utf8'))
+    const artwork=role=>'data:image/webp;base64,'+readFileSync(path('../dist'+manifest.images[role]),'base64')
     const html = embedSnapshot(readFileSync(path('../dist/index.html'),'utf8'), {
-      at:now, '/api/sync':{deviceData:{devices:{desktop:'Studio'},times:{},lastSeen:{desktop:now},extra:{}}},
+      at:now, '/api/sync':{deviceData:{devices:{desktop:'Studio'},times:{},lastSeen:{desktop:now},extra:{}},chatHistory:messages.slice(-30)},
       '/api/history':{ history:history.slice(0,20),done:true }, '/api/activity-stats':stats,
       '/api/sleep':{days,updatedAt:now}, '/api/daily-summary':daily,
-      image:'data:image/png;base64,'+readFileSync(path('../src/assets/daylight.png'),'base64')
+      '/api/visitor-stats':{totalVisitors:358,todayVisitors:18,recentVisitors:[{hash:'map-visitor',userName:'星河',preset:2,lastSeen:now,times:{fg:10000,bg:2000}}]},
+      media:{wallpaper:artwork(p.endsWith('light')?'light':'dark'),mascot:artwork('mascot')},avatars:{}
     })
     return route.fulfill({contentType:'text/html; charset=utf-8',body:html})
   }
@@ -439,15 +442,29 @@ try {
   await checkLayout(page,390,'dark')
   for (const mode of ['light','dark']) {
     const start = requests.length
+    const mediaStart=mediaRequests.length
     await page.goto(origin+'/map-'+mode)
     await page.locator('.history-table tbody tr').first().waitFor()
     await page.locator('.devices .count').waitFor()
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme || 'dark'),mode)
-    assert.equal(await page.locator('.play,#resources,#visitors').count(),0)
+    await page.waitForFunction(()=>document.documentElement.dataset.gameReady==='true')
+    assert.equal(await page.locator('.play,#visitors,.chat,.music-dock,.avatar img,.actions .account').count(),6)
+    assert.equal(await page.locator('#resources,dialog[open],.inline-scene').count(),0)
+    assert.equal(await page.locator('nav a').count(),7)
+    assert.equal(await page.locator('.song-info strong').innerText(),'A Joyful Moment')
+    assert.equal(await page.locator('.music-dock audio').getAttribute('src'),null)
+    assert.equal(await page.locator('.workspace').evaluate(el=>el.inert),true)
+    assert.equal(await page.evaluate(()=>[...document.images].every(image=>image.complete && image.naturalWidth>0)),true,'Snapshot artwork must load without the game proxy resolving relative image URLs')
+    assert.match(await page.locator('.wall img').getAttribute('src'),/^data:image\/webp;base64,/)
+    assert.match(await page.locator('.visitor-row').innerText(),/星河/)
+    assert.equal(await page.locator('.visitor-row').evaluate(row=>row.getBoundingClientRect().top+35<=row.closest('.people').getBoundingClientRect().bottom),true,'Recent visitor identities must remain visible in the captured panel')
+    assert.equal(await page.locator('.chat .conversation article').count()>0,true)
     await page.locator('#statistics .donut').waitFor()
     await page.locator('#sleep .plot').waitFor()
     assert.equal(await page.locator('.history-table tbody tr').count(),20)
     assert.deepEqual(requests.slice(start),[])
+    assert.deepEqual(mediaRequests.slice(mediaStart),[],'Game snapshots must not download music')
+    await capture(page,'homepage-map-'+mode)
   }
   const longPlaylist = await browser.newPage({viewport:{width:390,height:600}})
   await longPlaylist.addInitScript(() => localStorage.setItem('probe-personal-media-v1',JSON.stringify(

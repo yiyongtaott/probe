@@ -35,23 +35,23 @@ onBeforeUnmount(() => {
 <template>
   <WindowCard id="overview" class="hero" aria-label="概览">
     <div id="about" class="profile">
-      <div v-if="!gameMap" class="avatar"><img :src="MASCOT_IMG" alt=""></div>
+      <div class="avatar"><img :src="MASCOT_IMG" alt=""></div>
       <div class="identity">
         <h1>FlandreTiamat</h1>
         <span class="alias">Lilith</span>
       </div>
       <div class="landscape" aria-hidden="true">
-        <Transition name="art"><img :key="wallpaper" :src="gameMap ? snapshot.image : wallpaper" alt=""></Transition>
+        <Transition name="art"><img :key="wallpaper" :src="wallpaper" alt=""></Transition>
       </div>
     </div>
     <div class="meta">
       <span class="signal inline" :class="{ready:lastSyncTime && !syncFailed}">
         <i class="dot"></i>
-        {{ gameMap ? 'Probe' : syncFailed ? '同步中断' : lastSyncTime ? '实时同步' : '正在同步' }}
+        {{ syncFailed ? '同步中断' : lastSyncTime ? '实时同步' : '正在同步' }}
       </span>
       <span class="inline date"><CalendarDays />{{ date }}</span>
-      <a v-if="!gameMap" class="inline" href="#visitors"><UsersRound />{{ onlineCount==='—' ? '访客' : onlineCount+' 人在线' }}<ChevronRight /></a>
-      <button v-if="!gameMap" class="play inline" @click="$emit('destroy')"
+      <a class="inline" href="#visitors"><UsersRound />{{ onlineCount==='—' ? '访客' : onlineCount+' 人在线' }}<ChevronRight /></a>
+      <button class="play inline" @click="$emit('destroy')"
         aria-label="摧毁本站，释放芙兰朵露的能力，在当前页面播放动画" title="芙兰朵露 · 摧毁一切程度的能力">
         <Gamepad2 /><span>摧毁本站<small>芙兰朵露 · 禁忌解放</small></span><Sparkles />
       </button>
@@ -83,7 +83,6 @@ h1 {font-size:clamp(24px,3vw,38px);letter-spacing:-.04em}
 .play small {display:block;font:10px/1.5 var(--sans);letter-spacing:.04em}
 .play:hover {box-shadow:0 0 0 1px var(--accent),0 0 18px var(--accent-glow)}
 .play svg.lucide {color:inherit}
-[data-map] .landscape img {transform:none}
 @media(max-width:800px){
   .profile {padding:104px var(--pad) 16px;gap:14px}
   .landscape {inset:0 0 auto;height:140px;mask-image:linear-gradient(0deg,transparent,#000 50%)}

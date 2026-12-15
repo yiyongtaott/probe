@@ -246,3 +246,19 @@ h4 {font-size:14px}
 .status-pill .dot {color:var(--status-offline)}
 .status-pill.live .dot {color:var(--green);animation:pulse 2.6s infinite}
 @keyframes pulse {0%,100%{box-shadow:0 0 0 1px var(--green-soft)}50%{box-shadow:0 0 0 5px var(--green-soft),0 0 10px currentColor}}
+
+/* Freeze the homepage presentation while the external game extracts a map. */
+html[data-map] *,html[data-map] *::before,html[data-map] *::after {
+  animation:none!important;transition:none!important;scroll-behavior:auto!important;
+}
+html.map-loading .workspace {opacity:0}
+/* Keep all homepage sections within the game's desktop capture height. */
+html[data-map] {--gap:12px;--pad:14px}
+html[data-map] .history-window {max-height:112px}
+html[data-map] #statistics .chart-card {padding-block:12px}
+html[data-map] #statistics .donut {max-width:108px}
+html[data-map] #statistics .day-list {max-height:88px}
+html[data-map] #statistics .applications {max-height:184px;overflow:auto}
+html[data-map] #sleep .plot {height:132px;margin-block:22px}
+html[data-map] #visitors .people {max-height:232px}
+html[data-map] #visitors .chat .panel {min-height:232px;flex-basis:232px}

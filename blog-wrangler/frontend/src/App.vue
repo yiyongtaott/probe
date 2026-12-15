@@ -28,7 +28,7 @@ const ScarletEntry = defineAsyncComponent(() => import('./components/ScarletEntr
 const scarletActive = ref(false), scarletLight = ref(false)
 let tint, launcher
 function beginScarlet() {
-  if (scarletActive.value) return
+  if (gameMap || scarletActive.value) return
   launcher = document.activeElement
   scarletLight.value = light.value
   tint = createScarletTint(scarletLight.value)
@@ -77,10 +77,14 @@ function resume(event) {
   syncTimer = setInterval(() => chatState.syncAllData(), 10000)
 }
 
-onMounted(() => {
+onMounted(async () => {
   if (gameMap) {
-    chatState.syncAllData()
-    ai.loadDailySummary()
+    await Promise.all([chatState.syncAllData(),ai.loadDailySummary()])
+    await nextTick()
+    await document.fonts.ready
+    await Promise.all([...document.images].map(image=>image.decode().catch(()=>{})))
+    document.documentElement.dataset.gameReady='true'
+    document.documentElement.classList.remove('map-loading')
     return
   }
   window.addEventListener('keydown', onEscape)
@@ -106,9 +110,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <DesktopDecor v-if="!gameMap" :zen="zen" :busy="scarletActive" />
+  <DesktopDecor :zen="zen" :busy="scarletActive || gameMap" />
   <button v-if="zen" class="btn restore" ref="restore" @click="toggleZen"><Eye/>还原界面</button>
-  <div class="workspace" :class="{'zen-hidden':zen}" :inert="zen || scarletActive">
+  <div class="workspace" :class="{'zen-hidden':zen}" :inert="gameMap || zen || scarletActive">
     <a class="skip" href="#devices">跳至设备状态</a>
     <StatusHeader @zen="toggleZen" @settings="openSettings" />
     <main class="shell">
@@ -118,7 +122,7 @@ onBeforeUnmount(() => {
       <DailyBrief />
       <HistoryPanel @settings="openSettings" />
       <SleepCharts />
-      <div v-if="!gameMap" class="community section" id="visitors">
+      <div class="community section" id="visitors">
         <OnlineUsers @settings="openSettings" />
         <ChatPanel @settings="openSettings" />
       </div>
@@ -126,10 +130,10 @@ onBeforeUnmount(() => {
     </main>
     <footer class="shell space">
       <a href="https://yiyongtaott.github.io/.yyt/" class="inline">© FlandreTiamat <ArrowUpRight /></a>
-      <a v-if="!gameMap" :href="imageCredits" class="credits">Kiki · Tyson Tan · CC BY-SA 4.0</a>
+      <a :href="imageCredits" class="credits">Kiki · Tyson Tan · CC BY-SA 4.0</a>
       <a class="inline" href="#overview">回到顶部 <ArrowUp /></a>
     </footer>
-    <MusicPlayer v-if="!gameMap" @settings="openSettings" />
+    <MusicPlayer @settings="openSettings" />
     <SettingsDialog v-if="!gameMap" ref="settings" />
   </div>
   <Teleport to="body">

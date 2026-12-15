@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import catalog from './catalog.json'
+import { gameMap, snapshot } from '../src/composables/theme'
 
 const imageFiles = import.meta.glob('./images/*.{png,jpg,jpeg,webp,gif,avif}', { eager:true, query:'?url', import:'default' })
 const imageUrl = value => imageFiles['./images/' + value] || httpsUrl(value)
@@ -11,11 +12,11 @@ export const defaultImages = Object.entries(imageFiles)
   .map(([path,url]) => ({id:path,title:path.split('/').pop(),url}))
 export const darkImage = imageUrl(catalog.images.dark)
 export const lightImage = imageUrl(catalog.images.light)
-export const mascotImage = imageUrl(catalog.images.mascot)
+export const mascotImage = gameMap ? snapshot?.media?.mascot : imageUrl(catalog.images.mascot)
 export { default as imageCredits } from './images/credits.txt?url'
 const key = 'probe-personal-media-v1'
 let saved = []
-try { saved = JSON.parse(localStorage.getItem(key) || '[]') } catch { /* optional storage */ }
+try { if(!gameMap) saved = JSON.parse(localStorage.getItem(key) || '[]') } catch { /* optional storage */ }
 export const customMedia = ref(Array.isArray(saved) ? saved.slice(0,100).filter(item =>
   item && ['image','music'].includes(item.kind) && typeof item.id === 'string' && typeof item.title === 'string' && httpsUrl(item.url)
 ).map(item => ({id:item.id,kind:item.kind,title:item.title.slice(0,120),artist:String(item.artist || '').slice(0,120),url:httpsUrl(item.url)})) : [])

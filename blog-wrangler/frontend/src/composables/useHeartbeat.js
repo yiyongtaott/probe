@@ -1,11 +1,11 @@
-import { gameMap } from './theme'
+import { gameMap, snapshot } from './theme'
 import { request, paused, retryDelay } from './requests'
 import { ref, computed, watch } from 'vue'
 import { authHeaders, authState } from './useAuth'
 import { API_BASE } from '../utils/helpers'
 import { collectFingerprint } from '../utils/fingerprint'
-const sessionId=ref(''),userName=ref(gameMap ? '' : localStorage.getItem('fl_chat_name')||'访客'),isOnline=ref(false)
-const visitors=ref([]),visitorStats=ref({recentVisitors:[],dailyHistory:[]}),profileError=ref('')
+const sessionId=ref(''),userName=ref(gameMap ? '访客' : localStorage.getItem('fl_chat_name')||'访客'),isOnline=ref(false)
+const visitors=ref([]),visitorStats=ref(snapshot?.['/api/visitor-stats'] || {recentVisitors:[],dailyHistory:[]}),profileError=ref('')
 const connectionId=crypto.randomUUID()
 let fingerprintSubmitted=false
 function coolingDown() {
@@ -35,6 +35,7 @@ async function api(path,body) {
 const statsLoading=ref(false), statsError=ref(false), profileBusy=ref(false)
 let lastStats = 0, failures = 0, statsGeneration = 0
 async function fetchVisitorStats(force = true) {
+ if(gameMap) return
  if (!force && (paused() || Date.now() - lastStats < 30000)) return
  const current=++statsGeneration, auth=authState().authToken.value
  statsLoading.value=true
@@ -89,6 +90,7 @@ function visibility(){if(socket?.readyState===1)socket.send(JSON.stringify({type
 function leave(){navigator.sendBeacon(API_BASE+'/api/visitor/leave',new Blob([JSON.stringify({token,connectionId})],{type:'application/json'}));stop()}
 function resume(){if(stopped)start()}
 function start(){
+ if(gameMap)return
  if(!stopped)return
  stopped=false
  if(!coolingDown())collectFingerprint()

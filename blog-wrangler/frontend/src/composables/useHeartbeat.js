@@ -1,9 +1,10 @@
+import { gameMap } from './theme'
 import { request, paused, retryDelay } from './requests'
 import { ref, computed, watch } from 'vue'
 import { authHeaders, authState } from './useAuth'
 import { API_BASE } from '../utils/helpers'
 import { collectFingerprint } from '../utils/fingerprint'
-const sessionId=ref(''),userName=ref(localStorage.getItem('fl_chat_name')||'访客'),isOnline=ref(false)
+const sessionId=ref(''),userName=ref(gameMap ? '' : localStorage.getItem('fl_chat_name')||'访客'),isOnline=ref(false)
 const visitors=ref([]),visitorStats=ref({recentVisitors:[],dailyHistory:[]}),profileError=ref('')
 const connectionId=crypto.randomUUID()
 let fingerprintSubmitted=false
@@ -24,7 +25,7 @@ async function submitFingerprint(){
    else fingerprintSubmitted=false
  }
 }
-let token=localStorage.getItem('fl_visitor_token')||'',socket,timer,retry,stopped=true,generation=0,lastMessage=0,initialized=false
+let token=gameMap ? '' : localStorage.getItem('fl_visitor_token')||'',socket,timer,retry,stopped=true,generation=0,lastMessage=0,initialized=false
 const headers=()=>({...authHeaders(),'X-Visitor-Token':token})
 async function api(path,body) {
  const r=await request(API_BASE+path,{method:'POST',headers:{...headers(),'Content-Type':'application/json'},body:JSON.stringify(body)})

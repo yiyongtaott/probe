@@ -4,6 +4,7 @@ import {
   History, Sparkles, Settings2, ChevronDown, ChevronRight, ChevronLeft, ChevronUp,
 } from '@lucide/vue'
 import ActivityCharts from './ActivityCharts.vue'
+import { gameMap } from '../composables/theme'
 import DeviceFilter from './DeviceFilter.vue'
 import SummaryText from './SummaryText.vue'
 import OverlayDialog from './OverlayDialog.vue'
@@ -48,6 +49,7 @@ watch([devices,range], resetManual)
 watch([filters, authToken], (_, prev, cleanup) => {
   waiting.value = !!devices.value.length
   if (!waiting.value) return
+  if (gameMap) { waiting.value = false; go(0); return }
   const timer = setTimeout(() => {
     waiting.value = false
     go(0)
@@ -75,7 +77,7 @@ function summarize() {
   <section id="history" class="section history-panel" aria-labelledby="history-heading">
     <div class="space section-heading">
       <h2 class="title" id="history-heading"><History />活动历史</h2>
-      <div class="actions inline">
+      <div v-if="!gameMap" class="actions inline">
         <button class="icon-btn quiet" title="模型设置" aria-label="模型设置" @click="$emit('settings','ai')"><Settings2 /></button>
         <button class="btn tinted" :disabled="!devices.length" @click="summarize">
           <Sparkles />{{aiLoading?'分析中…':'AI 总结'}}
@@ -86,7 +88,7 @@ function summarize() {
       </div>
     </div>
     <div v-show="open" class="panel records" id="records">
-      <DeviceFilter v-model:devices="devices" v-model:range="range" />
+      <DeviceFilter v-if="!gameMap" v-model:devices="devices" v-model:range="range" />
       <p v-if="!devices.length" class="state">请选择要查看的设备</p>
       <p v-else-if="error && !loading" class="state" role="alert">活动历史暂时无法显示<button class="text-action" @click="go(0)">重试</button></p>
       <p v-else-if="(waiting || loading || changed) && !rows.length" class="state loading" role="status">正在读取活动历史…</p>
@@ -122,7 +124,7 @@ function summarize() {
             </tbody>
           </table>
         </div>
-        <div class="pager space">
+        <div v-if="!gameMap" class="pager space">
           <div class="inline">
             <select aria-label="每页条数" v-model="size">
               <option v-for="n in [40,80,120,200]" :value="n" :key="n">{{n}} 条 / 页</option>

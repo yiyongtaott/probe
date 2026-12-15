@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { gameMap, snapshot } from './theme'
 
 export const quotaWarning = ref('')
 let reset = 0
@@ -6,6 +7,13 @@ export const paused = () => Date.now() < reset
 export const retryDelay = failures => Math.max(reset - Date.now(), Math.min(60000, 1500 * 2 ** Math.min(failures, 6)))
 
 export async function request(url, options) {
+  if (gameMap) {
+    const path = new URL(url, location.href).pathname
+    if ((options?.method || 'GET') !== 'GET' || !Object.hasOwn(snapshot, path)) {
+      throw new Error('Unavailable in game snapshot')
+    }
+    return Response.json(snapshot[path])
+  }
   const response = await fetch(url, options)
   if (!response.ok && (response.headers.get('X-D1-Quota') || /7500|daily .*limit/i.test(await response.clone().text()))) {
     reset = (Math.floor(Date.now() / 86400000) + 1) * 86400000

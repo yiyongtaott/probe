@@ -1,0 +1,42 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { gamePage } from '../src/game-page.js'
+
+test('both themes reuse one anonymous, script-safe public snapshot', async t => {
+  const stored = new Map()
+  const previous = globalThis.caches
+  t.after(() => { globalThis.caches = previous })
+  globalThis.caches = { default:{
+    match:key => stored.get(key)?.clone(),
+    put(key,response) {
+      assert.equal(response.headers.get('Cache-Control'),'public, max-age=300')
+      stored.set(key,response)
+    }
+  } }
+  const env = { metrics:{}, ASSETS:{fetch:()=>new Response('<head></head>')} }
+  const paths = []
+  const dispatch = async request => {
+    const url = new URL(request.url)
+    paths.push(url.pathname)
+    assert.equal([...request.headers].length,0)
+    assert.ok(!url.search.includes('private'))
+    return Response.json({
+      '/api/sync':{deviceData:{},chatHistory:['private']},
+      '/api/history':{history:Array(21).fill({})},
+      '/api/activity-stats':{days:{}},
+      '/api/sleep':{days:[]},
+      '/api/daily-summary':{latest:{summary:'</script>$&',error:'private'},attempt:'private'}
+    }[url.pathname])
+  }
+  for (const theme of ['light','dark']) {
+    const request = new Request('https://example.org/map-'+theme+'?device=private',{headers:{Authorization:'private'}})
+    const response = await gamePage(request,env,dispatch)
+    assert.equal(response.headers.get('X-Game-Cache'),theme==='light'?'MISS':'HIT')
+    const html = await response.text()
+    assert.doesNotMatch(html,/private|<\/script>\$/)
+    const data = JSON.parse(html.match(/id="probe-map">(.*?)<\/script>/)[1])
+    assert.equal(data['/api/history'].history.length,20)
+    assert.equal(data['/api/daily-summary'].latest.summary,'</script>$&')
+  }
+  assert.equal(paths.length,5)
+})

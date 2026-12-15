@@ -1,3 +1,4 @@
+import { gameMap } from './theme'
 import { request } from './requests'
 import { ref, watch } from 'vue'
 import { API_BASE, fmtDuration, devCode, getDeviceName } from '../utils/helpers'
@@ -19,7 +20,7 @@ const aiApiKey = ref('')
 
 // Account settings stay in memory. On logout, restore the browser's own preferences.
 watch(authState().authToken, token => {
-  if (token) return
+  if (gameMap || token) return
   aiProvider.value = localStorage.getItem('fl_ai_provider') || 'cf'
   aiModel.value = localStorage.getItem('fl_ai_model') || '@cf/qwen/qwen2.5-coder-32b-instruct'
   aiBaseUrl.value = localStorage.getItem('fl_ai_baseurl') || ''

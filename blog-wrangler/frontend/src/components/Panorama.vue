@@ -1,12 +1,19 @@
 <script setup>
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
-import { CalendarDays, UsersRound, ChevronRight } from '@lucide/vue'
+import { CalendarDays, UsersRound, ChevronRight, Gamepad2, ArrowUpRight } from '@lucide/vue'
 import { useHeartbeat } from '../composables/useHeartbeat'
 import { chatState } from '../composables/useChat'
+import { light, gameMap, snapshot } from '../composables/theme'
+
+const gameUrl = computed(() => {
+  const url = new URL('https://destroy.spritefusion.com/x?from=badge')
+  url.searchParams.set('url', 'flandretiamat.dpdns.org/map-' + (light.value ? 'light' : 'dark'))
+  return url.href
+})
 
 const { onlineCount } = useHeartbeat()
 const { lastSyncTime, syncFailed } = chatState
-const now = ref(Date.now())
+const now = ref(snapshot?.at || Date.now())
 const dateFormat = new Intl.DateTimeFormat('zh-CN', {timeZone:'Asia/Shanghai', year:'numeric',month:'long',day:'numeric',weekday:'long'})
 const date = computed(() => dateFormat.format(now.value))
 let timer
@@ -17,6 +24,7 @@ function tick() {
   timer = setInterval(() => { now.value = Date.now() }, 60000)
 }
 onMounted(() => {
+  if (gameMap) return
   tick()
   document.addEventListener('visibilitychange', tick)
 })
@@ -29,21 +37,28 @@ onBeforeUnmount(() => {
 <template>
   <section id="overview" class="hero" aria-label="概览">
     <div class="landscape pixel" aria-hidden="true">
+      <img v-if="gameMap" :src="snapshot.image" alt="" width="600" height="136">
       <i class="beacon"></i><i class="star"></i><i class="star second"></i><i class="star third"></i>
       <i class="reflection"></i><i class="reflection far"></i>
     </div>
     <div class="intro enter">
       <p class="signal inline" :class="{ready:lastSyncTime && !syncFailed}">
         <span class="dot"></span>
-        {{ syncFailed ? '同步中断' : lastSyncTime ? '实时同步' : '正在同步' }}
+        {{ gameMap ? 'Probe' : syncFailed ? '同步中断' : lastSyncTime ? '实时同步' : '正在同步' }}
       </p>
       <h1>FlandreTiamat</h1>
       <div class="meta">
         <span class="inline"><CalendarDays />{{ date }}</span>
-        <span class="divider"></span>
-        <a class="inline" href="#visitors"><UsersRound />{{ onlineCount==='—' ? '访客' : onlineCount+' 人在线' }}<ChevronRight /></a>
+        <span v-if="!gameMap" class="divider"></span>
+        <a v-if="!gameMap" class="inline" href="#visitors"><UsersRound />{{ onlineCount==='—' ? '访客' : onlineCount+' 人在线' }}<ChevronRight /></a>
       </div>
     </div>
+    <!-- /x hides the default Wikipedia form before the game script reads the map URL. -->
+    <a v-if="!gameMap" class="play inline" :href="gameUrl"
+      target="_blank" rel="noopener noreferrer" aria-label="摧毁本站，在新标签页打开 Sprite Fusion 游戏"
+      title="在新标签页打开 Sprite Fusion 游戏">
+      <Gamepad2 />摧毁本站<ArrowUpRight />
+    </a>
   </section>
 </template>
 
@@ -53,6 +68,7 @@ onBeforeUnmount(() => {
 .landscape {position:absolute;z-index:-2;right:0;top:50%;transform:translateY(-50%);width:100%;height:auto;aspect-ratio:600/136;
   background:url('../assets/twilight.png') center / 100% 100% no-repeat}
 [data-theme=light] .landscape {background-image:url('../assets/daylight.png')}
+[data-theme=light] .hero {background-color:#47769e}
 .hero::after {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#080b21b0 0%,#0c113579 39%,transparent 63%);
   border-radius:inherit;box-shadow:inset 0 0 0 1px #c2c3ff20}
 [data-theme=light] .hero::after {background:linear-gradient(90deg,#081830b3,#101c4575 41%,transparent 62%)}
@@ -66,7 +82,19 @@ h1 {font:600 clamp(50px,5.25vw,73px)/1.14 var(--brand);margin:8px 0 14px;letter-
 .meta a svg:last-child {width:14px;margin-left:-3px}
 .meta svg.lucide {width:16px;height:16px}
 .divider {height:12px;width:1px;background:#c0c9fb70}
+.play {position:absolute;right:22px;bottom:20px;min-height:44px;padding:0 14px;gap:8px;
+  font-size:14px;font-weight:600;color:white;background:#131933e6;border:1px solid #ffffff57;
+  border-radius:13px;box-shadow:0 3px 0 #08112480;transition:background .16s,transform .16s}
+.play svg:first-child {width:22px;height:22px;color:#8fffd3}
+.play svg:last-child {width:15px;height:15px}
+.play:hover,.play:focus-visible {background:#263359;transform:translateY(-2px)}
+.play:active {transform:translateY(1px)}
+@media(max-width:760px){
+  .play {right:12px;top:8px;bottom:auto;padding:0 10px;gap:5px;font-size:12px}
+}
+[data-map] .hero .landscape {background-image:none}
 .landscape i {position:absolute}
+.landscape img {width:100%;height:100%;display:block}
 .beacon {left:83%;top:7.35%;width:3px;height:3px;background:#ffca72;box-shadow:0 0 9px 3px #ff784a;animation:blink 4s ease infinite}
 .star {top:14%;left:56%;width:4px;height:4px;background:#fff9d1;animation:blink 4.5s ease-in-out infinite;box-shadow:0 0 6px #fff7b6}
 .star::before,.star::after {content:"";position:absolute;inset:-4px 1px;background:#fffacf}

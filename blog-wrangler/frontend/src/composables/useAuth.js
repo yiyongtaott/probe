@@ -1,12 +1,13 @@
 import { request } from './requests'
 import { ref } from 'vue'
+import { gameMap } from './theme'
 import { API_BASE, BABY_DEVICE_ID } from '../utils/helpers'
 
-const authUser = ref(localStorage.getItem('fl_auth_user') || 'FlandreTiamat')
+const authUser = ref(gameMap ? '' : localStorage.getItem('fl_auth_user') || 'FlandreTiamat')
 const authPass = ref('')
-const authToken = ref(localStorage.getItem('fl_auth_token') || '')
-const authName = ref(localStorage.getItem('fl_auth_name') || '')
-const authDevice = ref(localStorage.getItem('fl_auth_device') || '')
+const authToken = ref(gameMap ? '' : localStorage.getItem('fl_auth_token') || '')
+const authName = ref(gameMap ? '' : localStorage.getItem('fl_auth_name') || '')
+const authDevice = ref(gameMap ? '' : localStorage.getItem('fl_auth_device') || '')
 const authLoading = ref(false)
 const restoring = ref(false)
 const authStatus = ref('')

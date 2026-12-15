@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { embedSnapshot } from '../../src/game-page.js'
 // Exercise the production build with deterministic API data. No live requests or D1 writes.
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
@@ -71,8 +73,17 @@ async function mock(route) {
     issues.push('Off-site request '+url.origin)
     return route.abort()
   }
+  if (p.startsWith('/map-')) {
+    const html = embedSnapshot(readFileSync(path('../dist/index.html'),'utf8'), {
+      at:now, '/api/sync':{deviceData:{devices:{desktop:'Studio'},times:{},lastSeen:{desktop:now},extra:{}}},
+      '/api/history':{ history:history.slice(0,20),done:true }, '/api/activity-stats':stats,
+      '/api/sleep':{days,updatedAt:now}, '/api/daily-summary':daily,
+      image:'data:image/png;base64,'+readFileSync(path('../src/assets/daylight.png'),'base64')
+    })
+    return route.fulfill({contentType:'text/html; charset=utf-8',body:html})
+  }
   if (p==='/' || p.startsWith('/assets/') || p==='/probe.svg') {
-    return route.fulfill({path:path('../dist'+(p==='/'?'/index.html':p))})
+    return route.fulfill({path:path('../dist'+(p==='/' ? '/index.html':p))})
   }
   requests.push(p)
   const ok = json=>route.fulfill({json})
@@ -195,6 +206,9 @@ try {
   assert.doesNotMatch(await page.locator('body').innerText(),/Debug|msgs=|测试消息|指纹|纠正误合并|加载统计|生成 \/ 重试|宝宝手机|UTC calendar/)
   for (const mode of ['dark','light']) {
     if (mode==='light') await btn('切换到浅色').click()
+    const link = new URL(await page.locator('.play').getAttribute('href'))
+    assert.equal(link.origin+link.pathname, 'https://destroy.spritefusion.com/x')
+    assert.equal(link.searchParams.get('url'), 'flandretiamat.dpdns.org/map-'+mode)
     for (const width of [1440,1280,1081,1001,1000,981,980,925,830,768,760,640,600,480,390,375,360,320]) {
       await checkLayout(page,width,mode)
       if ([1440,390].includes(width)) await capture(page,mode+width)
@@ -301,6 +315,18 @@ try {
   await checkLayout(page,390,'light')
   await btn('切换到深色').click()
   await checkLayout(page,390,'dark')
+  for (const mode of ['light','dark']) {
+    const start = requests.length
+    await page.goto(origin+'/map-'+mode)
+    await page.locator('.history-table tbody tr').first().waitFor()
+    await page.locator('.devices .count').waitFor()
+    assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme || 'dark'),mode)
+    assert.equal(await page.locator('.play,#resources,#visitors').count(),0)
+    await page.locator('#statistics .donut').waitFor()
+    await page.locator('#sleep .plot').waitFor()
+    assert.equal(await page.locator('.history-table tbody tr').count(),20)
+    assert.deepEqual(requests.slice(start),[])
+  }
   assert.deepEqual(issues,[])
   console.log(browserName+' passed theme, 18 widths, mobile navigation, settings, history, chart filters, caching, chat, sleep, visitor and resource checks.')
 } finally {

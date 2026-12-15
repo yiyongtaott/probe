@@ -1,4 +1,5 @@
 <script setup>
+import { gameMap } from '../composables/theme'
 import { computed, ref, watch } from 'vue'
 import { ChartNoAxesCombined, ChevronDown, ChartPie, ListOrdered, CalendarDays } from '@lucide/vue'
 import { API_BASE, fmtDuration, formatBeijing, getDeviceName, getDeviceColor, BABY_DEVICE_ID } from '../utils/helpers'
@@ -29,6 +30,7 @@ watch([filter, authToken], (_, previous, cleanup) => {
   error.value = false
   loading.value = !!devices.value.length
   if (!loading.value) return
+  if (gameMap) return void load()
   const timer = setTimeout(load, 300)
   cleanup(() => clearTimeout(timer))
 }, { immediate:true })
@@ -84,7 +86,7 @@ const styleFor = (device, value, max) => ({ width:value/Math.max(max,1)*100+'%',
       <h2 class="title" id="stats-heading"><ChartNoAxesCombined />活动统计</h2>
       <time v-if="data?.updatedAt" class="description">{{shortDate(data.updatedAt)}} 更新</time>
     </div>
-    <DeviceFilter v-model:devices="devices" v-model:range="range" />
+    <DeviceFilter v-if="!gameMap" v-model:devices="devices" v-model:range="range" />
     <p v-if="!devices.length" class="panel state">请选择要统计的设备</p>
     <div v-else-if="loading" class="panel chart-loading" :style="{minHeight:reservedHeight ? reservedHeight+'px' : undefined}">
       <p class="state loading" role="status">正在统计活动…</p>

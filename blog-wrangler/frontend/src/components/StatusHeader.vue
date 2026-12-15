@@ -5,6 +5,7 @@ import {
   UserRound, Sun, Moon, ArrowUpRight,
 } from '@lucide/vue'
 import { authState } from '../composables/useAuth'
+import { light, gameMap } from '../composables/theme'
 
 defineEmits(['settings'])
 const { authToken, authName } = authState()
@@ -15,9 +16,8 @@ const links = computed(() => [
   { id:'sleep', label:'睡眠', icon:MoonStar },
   { id:'visitors', label:'访客', icon:UsersRound },
   ...(authToken.value ? [{ id:'resources', label:'资源', icon:Cloud }] : []),
-])
+].filter(link => !gameMap || ['overview','history','statistics','sleep'].includes(link.id)))
 const active = ref('overview')
-const light = ref(document.documentElement.dataset.theme === 'light')
 const toggleLabel = computed(() => light.value ? '切换到深色' : '切换到浅色')
 function toggleTheme() {
   light.value = !light.value
@@ -67,7 +67,7 @@ onUnmounted(() => {
           <component :is="item.icon" />{{item.label}}
         </a>
       </nav>
-      <div class="actions inline">
+      <div v-if="!gameMap" class="actions inline">
         <a class="inline home" href="https://yiyongtaott.github.io/.yyt/" aria-label="返回首页">
           <span>首页</span><ArrowUpRight />
         </a>

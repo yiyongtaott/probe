@@ -17,6 +17,7 @@ import { visitorRoute, visitorStats } from './visitors.js';
 import { cleanupFingerprints } from './fingerprint.js';
 import { monitored } from './metrics.js';
 import { handleSleep, handleActivityStats, invalidate, settle } from './statistics.js';
+import { gamePage } from './game-page.js';
 import { recordDeviceState } from './sleep.js';
 import { handleResources } from './resources.js';
 import { activityInterval, reportInterval, hasReportTiming, canMergeActivity, excludeScreenOff } from './activity-time.js';
@@ -1392,6 +1393,9 @@ const ROUTES = {
 export default {
     async fetch(request, env, ctx) {
         const path=new URL(request.url).pathname;
+        if (request.method === 'GET' && (path === '/map-light' || path === '/map-dark')) {
+            return monitored(env, 'game', scoped => gamePage(request, scoped, dispatch));
+        }
         if (!path.startsWith('/api/')) return dispatch(request,env,ctx);
         const name=path.startsWith('/api/report/')?'/api/report':path.split('/').slice(0,4).join('/');
         return monitored(env,name,scoped=>dispatch(request,scoped,ctx));

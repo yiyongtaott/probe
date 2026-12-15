@@ -17,6 +17,7 @@ import { useHeartbeat } from './composables/useHeartbeat'
 import { quotaWarning } from './composables/requests'
 import { useAuth } from './composables/useAuth'
 import { useAi } from './composables/useAi'
+import { gameMap } from './composables/theme'
 
 const hb = useHeartbeat()
 const auth = useAuth()
@@ -37,6 +38,11 @@ function resume() {
 }
 
 onMounted(() => {
+  if (gameMap) {
+    chatState.syncAllData()
+    ai.loadDailySummary()
+    return
+  }
   document.addEventListener('visibilitychange', resume)
   window.addEventListener('pagehide', pause)
   window.addEventListener('pageshow', resume)
@@ -47,6 +53,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  if (gameMap) return
   pause()
   document.removeEventListener('visibilitychange', resume)
   window.removeEventListener('pagehide', pause)
@@ -65,17 +72,17 @@ onBeforeUnmount(() => {
     <DailyBrief />
     <HistoryPanel @settings="openSettings" />
     <SleepCharts />
-    <div class="community section" id="visitors">
+    <div v-if="!gameMap" class="community section" id="visitors">
       <OnlineUsers @settings="openSettings" />
       <ChatPanel @settings="openSettings" />
     </div>
-    <ResourcePanel />
+    <ResourcePanel v-if="!gameMap" />
   </main>
   <footer class="shell space">
     <a href="https://yiyongtaott.github.io/.yyt/" class="inline">© FlandreTiamat <ArrowUpRight /></a>
     <a class="inline" href="#overview">回到顶部 <ArrowUp /></a>
   </footer>
-  <SettingsDialog ref="settings" />
+  <SettingsDialog v-if="!gameMap" ref="settings" />
 </template>
 
 <style scoped>

@@ -14,7 +14,9 @@
     document.documentElement.classList.add('booting')
     window.setTimeout(() => document.documentElement.classList.remove('booting'), 8000)
     try {
-      if (localStorage.getItem('probe_theme') === 'light') {
+      const map = location.pathname.match(/\/map-(light|dark)\/?$/)
+      if (map) document.documentElement.dataset.map = map[1]
+      if ((map ? map[1] : localStorage.getItem('probe_theme')) === 'light') {
         document.documentElement.dataset.theme = 'light'
         document.querySelector('meta[name="theme-color"]').content = '#f3f5fc'
       }

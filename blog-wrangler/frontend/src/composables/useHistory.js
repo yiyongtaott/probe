@@ -2,11 +2,12 @@ import { request, pageCache } from './requests'
 import { computed, ref, watch } from 'vue'
 import { API_BASE, fmtHistoryDuration, BABY_DEVICE_ID, DEFAULT_PUBLIC_DEVICES } from '../utils/helpers'
 import { authHeaders } from './useAuth'
+import { gameMap } from './theme'
 
 // 已登录（本地已有 token）时默认把私有设备（宝宝手机）一并选中
 function defaultHistoryDevices() {
   const base = [...DEFAULT_PUBLIC_DEVICES]
-  if (localStorage.getItem('fl_auth_token')) base.push(BABY_DEVICE_ID)
+  if (!gameMap && localStorage.getItem('fl_auth_token')) base.push(BABY_DEVICE_ID)
   return base
 }
 
@@ -15,7 +16,7 @@ const historyDevices = ref(defaultHistoryDevices())
 const historyRange = ref('604800000')
 const historyRows = ref([])
 const historyLoading = ref(false)
-const historyPageSize = ref(80)
+const historyPageSize = ref(gameMap ? 20 : 80)
 const historyCursor = ref(null)
 const historyNextCursor = ref(null)
 const historyCursorStack = ref([])

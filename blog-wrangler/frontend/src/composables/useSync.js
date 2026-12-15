@@ -1,3 +1,4 @@
+import { snapshot } from './theme'
 import { computed } from 'vue'
 import { chatState } from './useChat'
 import { BABY_DEVICE_ID, DEFAULT_PUBLIC_DEVICES, formatBeijing } from '../utils/helpers'
@@ -12,7 +13,7 @@ function statusLabel(value) {
 }
 
 const displayNodes = computed(() => {
-  const now = Date.now()
+  const now = snapshot?.at || Date.now()
   const {devices, lastSeen, extra, times} = chatState.rawData.value
   const ids = [...DEFAULT_PUBLIC_DEVICES]
   if (isLoggedIn()) ids.push(BABY_DEVICE_ID)

@@ -1,3 +1,4 @@
+import { gameMap, snapshot } from './theme'
 import { nextTick, ref, watch } from 'vue'
 import { request, paused, retryDelay } from './requests'
 import { API_BASE, formatBeijing } from '../utils/helpers'
@@ -60,7 +61,7 @@ function applyMessages(batch) {
 }
 
 async function syncAllData() {
-  if (document.hidden || paused() || Date.now() < retryAt) return
+  if ((!gameMap && document.hidden) || paused() || Date.now() < retryAt) return
   if (syncing) {
     refreshPending = true
     return
@@ -76,7 +77,7 @@ async function syncAllData() {
     applyMessages(data.chatHistory || [])
     failures = 0
     syncFailed.value = false
-    lastSyncTime.value = formatBeijing(Date.now()).slice(11)
+    lastSyncTime.value = formatBeijing(snapshot?.at || Date.now()).slice(11)
   } catch {
     if (token !== authToken.value) return
     syncFailed.value = true

@@ -1,377 +1,224 @@
 <script setup>
-import { computed, watch, onMounted } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
+import {
+  History, Sparkles, Settings2, ChevronDown, ChevronRight, ChevronLeft, ChevronUp,
+} from '@lucide/vue'
 import ActivityCharts from './ActivityCharts.vue'
-import SleepCharts from './SleepCharts.vue'
-import ResourcePanel from './ResourcePanel.vue'
+import DeviceFilter from './DeviceFilter.vue'
+import SummaryText from './SummaryText.vue'
+import OverlayDialog from './OverlayDialog.vue'
 import { useHistory } from '../composables/useHistory'
 import { useAi } from '../composables/useAi'
-import { useAuth } from '../composables/useAuth'
-import { chatState } from '../composables/useChat'
-import { getDeviceName, fmtHistoryDuration, BABY_DEVICE_ID, DEFAULT_PUBLIC_DEVICES } from '../utils/helpers'
+import { authState } from '../composables/useAuth'
+import { getDeviceName, getDeviceColor, fmtHistoryDuration, formatBeijing, displayValue, BABY_DEVICE_ID } from '../utils/helpers'
 
-const history = useHistory()
-const ai = useAi()
-const auth = useAuth()
+defineEmits(['settings'])
+const {
+  historyPanelOpen:open, historyDevices:devices, historyRange:range, historyPageSize:size, historyRows:rows,
+  historyError:error, historyLoading:loading, historyPage:page, historyCursorStack:stack, historyNextCursor,
+  historyDone:done, changed, clearHistory, loadHistory, filters,
+} = useHistory()
+const { authToken } = authState()
+const { aiLoading, aiSummary, openAiSummary, resetManual } = useAi()
+const list = ref(null)
+const viewer = ref(null)
+const manual = ref(null)
+const detail = ref(null)
+const waiting = ref(true)
+const duration = row => fmtHistoryDuration(row).replace(/^持续 /,'')
+const fields = [
+  ['wifi','WiFi'], ['lan','局域网 IP'], ['battery','电量'],
+]
+const columns = computed(() => fields.filter(([key]) =>
+  (key !== 'lan' || authToken.value) && rows.value.some(row => displayValue(row[key]) !== '—')
+))
 
-onMounted(() => history.loadHistory())
+watch(authToken, (token) => {
+  clearHistory()
+  resetManual()
+  manual.value?.close()
+  viewer.value?.close()
+  detail.value = null
+  const publicIds = devices.value.filter(id => id !== BABY_DEVICE_ID)
+  devices.value = token ? [...publicIds, BABY_DEVICE_ID] : publicIds
+}, { flush:'sync' })
 
-// 设备筛选项：默认三台公共设备 + 登录后的私有设备（宝宝手机）
-const deviceOptions = computed(() => {
-  const list = DEFAULT_PUBLIC_DEVICES.map(id => ({ id, color: colorForDevice(id) }))
-  if (auth.authToken.value) list.push({ id: BABY_DEVICE_ID, color: 'text-pink-400' })
-  return list
-})
+watch([devices,range], resetManual)
+// Coalesce filter gestures before querying history.
+watch([filters, authToken], (_, prev, cleanup) => {
+  waiting.value = !!devices.value.length
+  if (!waiting.value) return
+  const timer = setTimeout(() => {
+    waiting.value = false
+    go(0)
+  }, prev.length ? 300 : 0)
+  cleanup(() => clearTimeout(timer))
+}, { immediate:true })
 
-function colorForDevice(d) {
-  if (d === 'desktop') return 'text-blue-400'
-  if (d === 'notebook') return 'text-purple-400'
-  if (d === 'phone') return 'text-cyan-400'
-  if (d === BABY_DEVICE_ID) return 'text-pink-400'
-  return 'text-slate-400'
+async function go(direction) {
+  await loadHistory(direction)
+  await nextTick()
+  if (list.value && !error.value) list.value.scrollTop = 0
 }
-
-
-watch(() => auth.authToken.value, (token, prev) => {
-  const current = history.historyDevices.value
-  if (token && !prev) {
-    if (!current.includes(BABY_DEVICE_ID)) {
-      history.historyDevices.value = [...current, BABY_DEVICE_ID]
-    }
-  } else if (!token && prev) {
-    if (current.includes(BABY_DEVICE_ID)) {
-      history.historyDevices.value = current.filter(id => id !== BABY_DEVICE_ID)
-    }
-  }
-  history.clearHistory()
-  history.loadHistory()
-  ai.resetManual()
-  chatState.syncAllData()
-}, { flush: 'sync' })
-
-// ── 认证 ──
-function doLogin() {
-  auth.login(ai)
+async function inspect(row) {
+  detail.value = row
+  await nextTick()
+  viewer.value.open()
 }
-
-function doLogout() {
-  auth.logout()
-}
-
-// ── AI 配置 ──
-function handleProviderChange() {
-  ai.onProviderChange()
-}
-
-function handleSaveConfig() {
-  ai.saveAiConfig(auth.authToken.value)
-}
-
-// ── 获取模型列表 ──
-function doFetchModels() {
-  ai.fetchModels()
+function summarize() {
+  manual.value.open()
+  if (!aiSummary.value && !aiLoading.value) openAiSummary(devices.value, range.value)
 }
 </script>
 
 <template>
-  <div class="history-panel mt-8">
-    <div class="flex items-center justify-between mb-4">
-      <span class="text-sm font-bold text-purple-300 uppercase tracking-widest">[ 活动历史 ]</span>
-      <button
-        @click="history.historyPanelOpen.value = !history.historyPanelOpen.value"
-        class="text-xs text-slate-500 hover:text-slate-300 transition px-3 py-1 border border-slate-700 rounded font-mono"
-      >
-        {{ history.historyPanelOpen.value ? '收起 ▲' : '展开 ▼' }}
-      </button>
-    </div>
-
-    <div v-show="history.historyPanelOpen.value">
-      <!-- ── 筛选控件 ── -->
-      <div class="flex flex-wrap gap-3 mb-4 items-end">
-        <div>
-          <div class="text-[10px] text-slate-500 mb-1 uppercase tracking-widest">设备</div>
-          <div class="flex gap-2">
-            <label
-              v-for="opt in deviceOptions"
-              :key="opt.id"
-              class="flex items-center gap-1 text-xs font-mono cursor-pointer"
-            >
-              <input type="checkbox" :value="opt.id" v-model="history.historyDevices.value" class="accent-purple-500" />
-              <span :class="opt.color">{{ getDeviceName(opt.id) }}</span>
-            </label>
-          </div>
-        </div>
-        <div>
-          <div class="text-[10px] text-slate-500 mb-1 uppercase tracking-widest">时间范围</div>
-          <select
-            v-model="history.historyRange.value"
-            class="bg-black/40 border border-slate-700 text-slate-300 rounded px-2 py-1 text-xs font-mono"
-          >
-            <option value="3600000">最近 1 小时</option>
-            <option value="21600000">最近 6 小时</option>
-            <option value="86400000">最近 24 小时</option>
-            <option value="604800000">最近 7 天</option>
-            <option value="2592000000">最近 30 天</option>
-          </select>
-        </div>
-        <div>
-          <div class="text-[10px] text-slate-500 mb-1 uppercase tracking-widest">每页</div>
-          <select
-            v-model="history.historyPageSize.value"
-            class="bg-black/40 border border-slate-700 text-slate-300 rounded px-2 py-1 text-xs font-mono"
-          >
-            <option :value="40">40</option>
-            <option :value="80">80</option>
-            <option :value="120">120</option>
-            <option :value="200">200</option>
-          </select>
-        </div>
-        <button
-          @click="history.loadHistory()"
-          class="px-4 py-1 text-xs bg-purple-900/40 text-purple-300 border border-purple-700/30 rounded font-mono hover:bg-purple-800/50 transition"
-        >查询历史</button>
-        <button
-          @click="ai.openAiSummary(history.historyDevices.value, history.historyRange.value)"
-          :disabled="ai.aiLoading.value || history.historyDevices.value.length === 0"
-          class="px-4 py-1 text-xs bg-gradient-to-r from-purple-900/40 to-pink-900/40 text-pink-300 border border-pink-700/30 rounded font-mono hover:from-purple-800/50 transition disabled:opacity-40"
-        >
-          {{ ai.aiLoading.value ? 'AI 分析中...' : '✨ AI 总结' }}
+  <section id="history" class="section history-panel" aria-labelledby="history-heading">
+    <div class="space section-heading">
+      <h2 class="title" id="history-heading"><History />活动历史</h2>
+      <div class="actions inline">
+        <button class="icon-btn quiet" title="模型设置" aria-label="模型设置" @click="$emit('settings','ai')"><Settings2 /></button>
+        <button class="btn tinted" :disabled="!devices.length" @click="summarize">
+          <Sparkles />{{aiLoading?'分析中…':'AI 总结'}}
         </button>
-        <span
-          v-if="ai.mergedInfo.value"
-          :class="['text-[10px] font-mono self-center',
-            ai.aiForced.value ? 'text-rose-400' : (ai.aiBucketMin.value > 5 ? 'text-amber-400' : 'text-slate-500')]"
-        >{{ ai.mergedInfo.value }}</span>
-        <span class="text-[10px] text-cyan-600 font-mono self-center">
-          今日AI已用: {{ ai.aiUsageToday.value[ai.aiProvider.value] || 0 }} 次
-          <span v-if="ai.aiProvider.value==='cf'"> · CF免费~1万neurons/天</span>
-        </span>
+        <button class="icon-btn quiet" :aria-expanded="open" aria-controls="records" :aria-label="open?'收起活动历史':'展开活动历史'" @click="open=!open">
+          <ChevronUp v-if="open"/><ChevronDown v-else/>
+        </button>
       </div>
-
-      <!-- ── AI 账号记忆 ── -->
-      <div
-        class="flex flex-wrap gap-3 mb-4 items-end p-3 rounded-lg"
-        style="background: rgba(14,165,233,0.04); border:1px solid rgba(14,165,233,0.15);"
-      >
-        <template v-if="auth.authToken.value">
-          <div>
-            <div class="text-[10px] text-slate-500 mb-1 uppercase tracking-widest">账号记忆</div>
-            <div class="text-xs text-cyan-300 font-mono">
-              已登录：{{ auth.authName.value || auth.authUser.value }}
-            </div>
-            <div
-              v-if="auth.authDevice.value"
-              class="text-xs text-pink-300 font-mono"
-            >
-              设备标识：{{ auth.authDevice.value }}
-            </div>
-          </div>
-          <button
-            @click="doLogout"
-            class="px-3 py-1 text-xs bg-slate-900/60 text-slate-300 border border-slate-700 rounded font-mono hover:bg-slate-800 transition"
-          >退出</button>
-        </template>
-        <template v-else>
-          <div>
-            <div class="text-[10px] text-slate-500 mb-1 uppercase tracking-widest">账号</div>
-            <input
-              v-model="auth.authUser.value"
-              class="bg-black/40 border border-slate-700 text-slate-300 rounded px-2 py-1 text-xs font-mono"
-              style="width:160px;"
-            />
-          </div>
-          <div>
-            <div class="text-[10px] text-slate-500 mb-1 uppercase tracking-widest">密码</div>
-            <input
-              v-model="auth.authPass.value"
-              type="password"
-              @keyup.enter="doLogin"
-              class="bg-black/40 border border-slate-700 text-slate-300 rounded px-2 py-1 text-xs font-mono"
-              style="width:190px;"
-            />
-          </div>
-          <button
-            @click="doLogin"
-            :disabled="auth.authLoading.value"
-            class="px-3 py-1 text-xs bg-cyan-900/40 text-cyan-300 border border-cyan-700/30 rounded font-mono hover:bg-cyan-800/50 transition disabled:opacity-40"
-          >
-            {{ auth.authLoading.value ? '登录中...' : '登录记忆配置' }}
-          </button>
-          <span class="text-[10px] text-slate-600 font-mono self-center">不登录时仅保存在本机</span>
-        </template>
-        <span
-          v-if="auth.authStatus.value"
-          :class="['text-[10px] font-mono self-center',
-            auth.authStatus.value.indexOf('失败') >= 0 ? 'text-rose-400' : 'text-cyan-500']"
-        >{{ auth.authStatus.value }}</span>
-      </div>
-
-      <!-- ── AI 模型配置 ── -->
-      <div
-        class="flex flex-wrap gap-3 mb-4 items-end p-3 rounded-lg"
-        style="background: rgba(139,92,246,0.04); border:1px solid rgba(139,92,246,0.15);"
-      >
-        <div>
-          <div class="text-[10px] text-slate-500 mb-1 uppercase tracking-widest">AI 提供方</div>
-          <select
-            v-model="ai.aiProvider.value"
-            @change="handleProviderChange"
-            class="bg-black/40 border border-slate-700 text-slate-300 rounded px-2 py-1 text-xs font-mono"
-          >
-            <option value="cf">CF 自带 (免费)</option>
-            <option value="openai">OpenAI 协议</option>
-            <option value="google">Google 协议</option>
-          </select>
-        </div>
-        <div v-if="ai.aiProvider.value === 'cf'">
-          <div class="text-[10px] text-slate-500 mb-1 uppercase tracking-widest">CF 模型</div>
-          <select
-            v-model="ai.aiModel.value"
-            @change="handleSaveConfig"
-            class="bg-black/40 border border-slate-700 text-slate-300 rounded px-2 py-1 text-xs font-mono"
-          >
-            <option value="@cf/qwen/qwen2.5-coder-32b-instruct">qwen2.5-coder-32b (默认)</option>
-            <option value="@cf/meta/llama-3.1-8b-instruct">llama-3.1-8b-instruct (稳)</option>
-            <option value="@cf/qwen/qwq-32b">qwq-32b (推理)</option>
-          </select>
-          <div
-            class="text-[10px] text-slate-600 mt-1"
-            style="max-width:320px;"
-          >免费约 1万 neurons/天，够每天几十~上百次中等总结；单次建议 &lt; 60 KB（约 2万 token），超出会自动加大合并粒度（30分钟→最长6小时）压缩，仍超限则强制总结。模型不存在会自动回退 llama-3.1-8b。</div>
-        </div>
-        <template v-if="ai.aiProvider.value !== 'cf'">
-          <div>
-            <div class="text-[10px] text-slate-500 mb-1 uppercase tracking-widest">Base URL</div>
-            <input
-              v-model="ai.aiBaseUrl.value"
-              @change="handleSaveConfig"
-              :placeholder="ai.aiProvider.value==='openai' ? 'https://api.openai.com/v1' : 'https://generativelanguage.googleapis.com/v1beta'"
-              class="bg-black/40 border border-slate-700 text-slate-300 rounded px-2 py-1 text-xs font-mono"
-              style="width:260px;"
-            />
-          </div>
-          <div>
-            <div class="text-[10px] text-slate-500 mb-1 uppercase tracking-widest">API Key</div>
-            <input
-              v-model="ai.aiApiKey.value"
-              @change="handleSaveConfig"
-              type="password"
-              placeholder="sk-..."
-              class="bg-black/40 border border-slate-700 text-slate-300 rounded px-2 py-1 text-xs font-mono"
-              style="width:200px;"
-            />
-          </div>
-          <div>
-            <div class="text-[10px] text-slate-500 mb-1 uppercase tracking-widest">模型</div>
-            <div class="flex gap-1">
-              <input
-                v-model="ai.aiModel.value"
-                @change="handleSaveConfig"
-                list="ai-model-list"
-                placeholder="模型名"
-                class="bg-black/40 border border-slate-700 text-slate-300 rounded px-2 py-1 text-xs font-mono"
-                style="width:200px;"
-              />
-              <datalist id="ai-model-list">
-                <option v-for="m in ai.aiModelList.value" :key="m" :value="m" />
-              </datalist>
-              <button
-                @click="doFetchModels"
-                :disabled="ai.aiModelsLoading.value"
-                class="px-2 py-1 text-xs bg-slate-800 text-slate-300 border border-slate-600 rounded font-mono hover:bg-slate-700 disabled:opacity-40"
-              >
-                {{ ai.aiModelsLoading.value ? '...' : '获取模型' }}
-              </button>
-            </div>
-          </div>
-        </template>
-      </div>
-
-      <!-- ── AI 总结结果 ── -->
-      <div v-if="ai.dailySummary.value" class="ai-summary-box mb-4">{{ ai.dailySummary.value }}</div>
-      <div v-if="ai.aiSummary.value" class="ai-summary-box mb-4">
-        <div class="text-[10px] text-purple-500 mb-2 uppercase tracking-widest">[ AI Analysis Result ]</div>
-        {{ ai.aiSummary.value }}
-      </div>
-
-      <p v-if="history.changed.value">筛选已更改，请重新查询历史。</p>
-      <p v-if="history.historyError.value" role="alert">{{history.historyError.value}}</p>
-      <!-- ── 历史表格 ── -->
-      <div
-        v-if="history.historyLoading.value"
-        class="text-slate-600 text-xs text-center py-4"
-      >加载中...</div>
-      <div
-        v-else-if="history.historyRows.value.length === 0" v-show="!history.historyError.value"
-        class="text-slate-700 text-xs text-center py-4"
-      >所选时段暂无历史记录</div>
-      <div v-else class="overflow-x-auto max-h-72 overflow-y-auto mb-6">
-        <table class="history-table">
-          <thead>
-            <tr>
-              <th>时间</th>
-              <th>设备</th>
-              <th>活动窗口</th>
-              <th>持续</th>
-              <th>WiFi</th>
-              <th>局域网 IP</th>
-              <th>电量</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in history.historyRows.value" :key="row.id">
-              <td class="text-slate-600 whitespace-nowrap">{{ row.recorded_at ? new Date(row.recorded_at).toLocaleString('zh-CN', { hour12: false }) : '' }}</td>
-              <td>
-                <span :class="colorForDevice(row.device_id)">{{ getDeviceName(row.device_id) }}</span>
-              </td>
-              <td class="text-slate-300 max-w-xs truncate" :title="row.window_title">{{ row.window_title }}</td>
-              <td class="text-slate-500 whitespace-nowrap">{{ fmtHistoryDuration(row) }}</td>
-              <td class="text-slate-500">{{ row.wifi || '-' }}</td>
-              <td class="text-slate-500">{{ row.lan || '-' }}</td>
-              <td class="text-slate-500">{{ row.battery || '-' }}</td>
-            </tr>
-          </tbody>
-        </table>
-        <div class="flex items-center justify-between gap-3 mt-2 text-[10px] font-mono text-slate-600">
-          <button
-            @click="history.loadHistory(-1)"
-            :disabled="history.changed.value || history.historyLoading.value || history.historyCursorStack.value.length === 0"
-            class="px-3 py-1 border border-slate-800 rounded hover:text-slate-300 hover:border-slate-600 disabled:opacity-30 disabled:hover:text-slate-600 disabled:hover:border-slate-800"
-          >上一页</button>
-          <span>第 {{ history.historyPage.value }} 页 · 本页 {{ history.historyRows.value.length }} 条</span>
-          <button
-            @click="history.loadHistory(1)"
-            :disabled="history.changed.value || history.historyLoading.value || history.historyDone.value || !history.historyNextCursor.value"
-            class="px-3 py-1 border border-slate-800 rounded hover:text-slate-300 hover:border-slate-600 disabled:opacity-30 disabled:hover:text-slate-600 disabled:hover:border-slate-800"
-          >下一页</button>
-        </div>
-      </div>
-
-      <ActivityCharts :devices="history.historyDevices.value" :range="history.historyRange.value" />
-      <SleepCharts />
-      <ResourcePanel />
     </div>
-  </div>
+    <div v-show="open" class="panel records" id="records">
+      <DeviceFilter v-model:devices="devices" v-model:range="range" />
+      <p v-if="!devices.length" class="state">请选择要查看的设备</p>
+      <p v-else-if="error && !loading" class="state" role="alert">活动历史暂时无法显示<button class="text-action" @click="go(0)">重试</button></p>
+      <p v-else-if="(waiting || loading || changed) && !rows.length" class="state loading" role="status">正在读取活动历史…</p>
+      <p v-else-if="!rows.length" class="state">所选时段暂无活动记录</p>
+      <template v-else>
+        <div class="history-window scrollable" ref="list" :aria-busy="loading || changed" tabindex="0" role="region" aria-label="活动记录表格">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th scope="col" class="date-col">时间</th>
+                <th scope="col" class="device-col">设备</th>
+                <th scope="col">活动窗口</th>
+                <th scope="col" class="length-col">持续</th>
+                <th v-for="[key,name] in columns" :key="key" scope="col" :class="'extra '+key">{{name}}</th>
+                <th scope="col" class="chevron" aria-label="详情"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in rows" :key="row.id" @click="inspect(row)">
+                <td class="date-col"><time>{{formatBeijing(row.recorded_at).slice(5)}}</time></td>
+                <td class="device-col">
+                  <span class="device-key" :style="{'--device':getDeviceColor(row.device_id)}">{{getDeviceName(row.device_id)}}</span>
+                </td>
+                <td class="window-col">
+                  <button class="ellipsis" :title="row.window_title" @click.stop="inspect(row)">{{displayValue(row.window_title)}}</button>
+                </td>
+                <td class="length-col">{{duration(row)}}</td>
+                <td v-for="[key] in columns" :key="key" :class="'extra ellipsis '+key" :title="displayValue(row[key])">
+                  {{displayValue(row[key])}}
+                </td>
+                <td class="chevron"><ChevronRight /></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pager space">
+          <div class="inline">
+            <select aria-label="每页条数" v-model="size">
+              <option v-for="n in [40,80,120,200]" :value="n" :key="n">{{n}} 条 / 页</option>
+            </select>
+            <span class="description">本页 {{rows.length}} 条</span>
+          </div>
+          <div class="inline">
+            <button class="icon-btn" aria-label="上一页" :disabled="changed || loading || !stack.length" @click="go(-1)"><ChevronLeft/></button>
+            <span aria-live="polite">第 {{page}} 页</span>
+            <button class="icon-btn" aria-label="下一页" :disabled="changed || loading || done || !historyNextCursor" @click="go(1)"><ChevronRight/></button>
+          </div>
+        </div>
+      </template>
+    </div>
+    <OverlayDialog ref="viewer" title="活动详情" @close="detail=null">
+      <template v-if="detail">
+        <p class="device-key" :style="{'--device':getDeviceColor(detail.device_id)}">{{getDeviceName(detail.device_id)}}</p>
+        <h3>{{displayValue(detail.window_title)}}</h3>
+        <dl>
+          <div class="space"><dt>记录时间</dt><dd>{{formatBeijing(detail.recorded_at)}}</dd></div>
+          <div class="space"><dt>持续</dt><dd>{{duration(detail)}}</dd></div>
+          <div v-for="[key,name] in columns" :key="key" class="space">
+            <dt>{{name}}</dt><dd>{{displayValue(detail[key])}}</dd>
+          </div>
+        </dl>
+      </template>
+    </OverlayDialog>
+    <OverlayDialog ref="manual" title="AI 总结" style="--dialog-width:680px">
+      <p v-if="aiLoading" class="state loading" role="status">正在分析活动…</p>
+      <template v-else-if="aiSummary">
+        <SummaryText :text="aiSummary" />
+        <button class="btn again" @click="openAiSummary(devices,range)">重新分析</button>
+      </template>
+    </OverlayDialog>
+  </section>
+  <ActivityCharts v-model:devices="devices" v-model:range="range" />
 </template>
 
 <style scoped>
-.history-panel {
-  background: rgba(10,10,20,0.9); border: 1px solid rgba(139,92,246,0.25);
-  border-radius: 10px; padding: 16px; margin-top: 2rem;
+.records {padding-block:18px}
+.records .loading {min-height:426px}
+.again {margin-top:18px}
+.actions {gap:6px}
+.history-window {margin:17px calc(-1 * var(--pad)) 0;max-height:360px;scroll-padding-top:48px;border-block:1px solid var(--line)}
+.history-window[aria-busy=true] {opacity:.55}
+.history-table {width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:13px;color:var(--soft)}
+th,td {text-align:left;padding:11px 12px;font-weight:400}
+th:first-child,td:first-child {padding-left:var(--pad)}
+th {background:var(--raised);position:sticky;top:0;color:var(--muted);z-index:1;font-weight:500;font-size:12px}
+td {border-bottom:1px solid var(--line);white-space:nowrap}
+tr:last-child td {border-bottom:0}
+tbody tr {cursor:pointer;transition:background .16s}
+tbody tr:hover,tbody tr:focus-within {background:var(--tint)}
+.date-col {width:154px}
+.date-col,.extra {color:var(--muted)}
+.device-col {width:116px}
+.window-col button {display:block;max-width:100%;text-align:left;color:var(--text);font-weight:500}
+.length-col {width:124px}
+.extra {width:12%}
+.lan {width:133px}
+.battery {width:108px}
+.chevron {width:40px;padding-left:4px;color:var(--muted)}
+.chevron svg {width:15px;height:15px}
+.pager {margin-top:16px;font-size:13px}
+.pager .inline {gap:12px}
+h3 {margin:12px 0 18px;overflow-wrap:anywhere;white-space:pre-wrap}
+dl .space {padding:12px 0;border-top:1px solid var(--line)}
+dt {flex:none;color:var(--muted)}
+dd {text-align:right;overflow-wrap:anywhere}
+@media(max-width:1080px){.extra.lan{display:none}}
+@media(max-width:975px){.extra.battery{display:none}.extra.wifi{width:100px}}
+@media(max-width:850px){.extra.wifi{display:none}}
+@media(max-width:760px){
+  .actions {gap:3px}
+  .actions button:last-child {margin-right:-7px}
+  .records {padding-block:15px}
+  .pager .inline {gap:8px}
+  .pager .description {display:none}
+  .history-window {margin-top:14px;max-height:395px;scroll-padding-top:4px}
+  .history-table,tbody {display:block}
+  thead {position:absolute;left:-10000px;overflow:hidden;width:1px;height:1px}
+  tbody tr {display:grid;grid-template-columns:1fr auto;gap:7px;padding:12px var(--pad)}
+  tbody tr+tr {border-top:1px solid var(--line)}
+  .history-table td {border:0;width:auto;min-width:0;padding:0}
+  .history-table .chevron {display:none}
+  .window-col {grid-area:1/1}
+  .length-col {grid-area:1/2;text-align:right;font-size:12px}
+  .device-col {grid-area:2/1;color:var(--muted);font-size:12px}
+  .date-col {grid-area:2/2;text-align:right;font-size:12px}
+  .pager {margin-top:14px}
+  .pager .icon-btn {width:34px;min-height:34px;height:34px}
 }
-.history-table { width: 100%; border-collapse: collapse; font-size: 11px; }
-.history-table th {
-  color: #64748b; font-weight: 600; padding: 6px 8px; text-align: left;
-  border-bottom: 1px solid rgba(255,255,255,0.07);
-}
-.history-table td {
-  padding: 5px 8px; color: #94a3b8;
-  border-bottom: 1px solid rgba(255,255,255,0.03);
-}
-.history-table tr:hover td { background: rgba(255,255,255,0.02); }
-.ai-summary-box {
-  background: rgba(139,92,246,0.05); border: 1px solid rgba(139,92,246,0.3);
-  border-radius: 8px; padding: 14px; margin-top: 12px;
-  color: #c4b5fd; font-size: 13px; line-height: 1.7; white-space: pre-wrap;
-  max-height: 300px; overflow-y: auto;
+@media(max-width:375px){
+  .pager select {padding-inline:5px}
+  .pager .inline {gap:6px}
+  .actions {gap:0}
+  .actions .btn {padding-inline:9px}
 }
 </style>

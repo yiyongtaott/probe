@@ -1,34 +1,13 @@
-/**
- * 格式化时间戳为本地时间字符串 (yyyy/mm/dd HH:mm:ss)
- */
-export function formatTime(timestamp) {
+// All dashboard timestamps share the same date boundary as the activity reports.
+export function formatBeijing(timestamp) {
   if (!timestamp) return ''
-  const date = new Date(timestamp)
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  const h = String(date.getHours()).padStart(2, '0')
-  const mi = String(date.getMinutes()).padStart(2, '0')
-  const s = String(date.getSeconds()).padStart(2, '0')
-  return `${y}/${m}/${d} ${h}:${mi}:${s}`
+  const date = new Date(Number(timestamp) + 8 * 3600000)
+  return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0,19).replace('T',' ').replaceAll('-','/')
 }
 
-/**
- * 为初始化日志生成时间（用今天日期 + 固定时间字符串）
- */
-export function formatInitLogTime(timeStr) {
-  const today = new Date()
-  const y = today.getFullYear()
-  const m = String(today.getMonth() + 1).padStart(2, '0')
-  const d = String(today.getDate()).padStart(2, '0')
-  return `${y}/${m}/${d} ${timeStr}`
-}
-
-/**
- * 获取当前格式化时间
- */
-export function getCurrentTime() {
-  return formatTime(Date.now())
+export function displayValue(value) {
+  if (value == null || /^(?:unknown|未检测到电池|n\/a|-)$/i.test(String(value).trim())) return '—'
+  return String(value).trim() || '—'
 }
 
 /**

@@ -1,0 +1,308 @@
+// Exercise the production build with deterministic API data. No live requests or D1 writes.
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { mkdir } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import { chromium, webkit, firefox } from 'playwright'
+
+const path = relative => fileURLToPath(new URL(relative, import.meta.url))
+const require = createRequire(import.meta.url)
+const browserName = process.env.PROBE_BROWSER || 'chromium'
+const engine = { chromium, webkit, firefox }[browserName]
+const browser = await engine.launch(process.env.PROBE_CHANNEL ? { channel:process.env.PROBE_CHANNEL } : {})
+const preview = !!process.env.PROBE_SCREENSHOTS
+const origin = 'http://127.0.0.1:8787'
+const issues = []
+const requests = []
+const now = Date.now()
+const hour = 3600000
+const today = new Date(now + 8*hour).toISOString().slice(0,10)
+const midnight = Date.parse(today+'T00:00:00+08:00')
+const days = Array.from({length:30}, (_,i) => {
+  const t = midnight - (30-i)*24*hour
+  const day = new Date(t+8*hour).toISOString().slice(0,10)
+  const bedtime = t+Math.round((Math.sin(i)*2+.8)*hour)
+  if (i===4 || i===6 || i===22) return {day}
+  return { day, bedtime, wakeTime:bedtime+Math.round((7.5+Math.sin(i/2))*hour) }
+})
+const messages = Array.from({length:100},(_,i)=>({
+  id:i+1, user:i%2?'云间客':'旅人', message:i%2?'今晚的月亮真漂亮。':'刚看完今天的报告。', timestamp:now-(100-i)*60000,
+  sessionId:i%2?'other':'visitor',
+}))
+const visitor = {
+  id:'visitor',userName:'旅人',preset:0,isSelf:true,state:'foreground',lastSeen:now,
+  times:{visitFg:684000, visitBg:35000, fg:14628000, bg:700000},
+}
+const names = ['Workers','D1 reads','D1 writes','D1 storage','KV reads','KV writes','KV storage','Durable Objects','Workers AI']
+const resources = names.map((name,i)=>({
+  name, unit:i===3 || i===6 ? 'bytes' : i===1||i===2 ? 'rows' : i===8 ? 'neurons' : 'requests',
+  used:[453,2786410,1321,52457472,13,1,2092,31,null][i],
+  limit:[100000,5000000,100000,5000000000,100000,1000,1000000000,30,10000][i],
+})).map(r=>({...r,remaining:r.used==null?null:Math.max(0,r.limit-r.used)}))
+const stats = {
+  start:now-7*24*hour,end:now,updatedAt:now,selected:['desktop','notebook','phone'],
+  devices:{notebook:14*hour,phone:7*hour,desktop:7*hour},
+  appsByDevice:{ notebook:{'Studio':6*hour,'Visual Studio Code':4*hour,'音乐':3*hour,'日历':hour},
+    phone:{'Studio':3*hour,'地图':2*hour,'播客':2*hour}, desktop:{'Studio':4*hour,'视频剪辑':2*hour,'照片':hour} },
+  days:{},daysByDevice:{},
+}
+days.slice(-7).forEach(({day},idx)=>{
+  const n=[4,3,2,5,6,5,3][idx]*hour
+  stats.days[day]=n
+  stats.daysByDevice[day]={notebook:n*.5,desktop:n*.25,phone:n*.25}
+})
+const longTitle = '工作区 · '+'项目进度'.repeat(55)
+const history = Array.from({length:80},(_,i)=>({
+  id:81-i,window_title:['Visual Studio Code','地图','Studio',longTitle][i%4],device_id:['notebook','phone','desktop','notebook'][i%4],
+  duration_ms:175000,recorded_at:now-300000*i,wifi:'Lake House',battery:'85% · 充电中',
+}))
+const daily = {latest:{start_ms:midnight-17*hour,end_ms:midnight+7*hour,
+  summary:'**今日活动**\n上午用笔记本整理了项目文档，下午在台式电脑上完成视频剪辑。晚间主要用手机听音乐和播客。\n\n**设备**\n* **笔记本电脑** 主要用于开发和写作。\n* **手机** 主要用于音乐。\n<em>文本</em>'}}
+let failedSend = true
+let loggedIn = false
+let failure = ''
+const count = endpoint => requests.filter(p => p===endpoint).length
+
+async function mock(route) {
+  const req = route.request()
+  const url = new URL(req.url())
+  const p = url.pathname
+  if (url.origin !== origin) {
+    issues.push('Off-site request '+url.origin)
+    return route.abort()
+  }
+  if (p==='/' || p.startsWith('/assets/') || p==='/probe.svg') {
+    return route.fulfill({path:path('../dist'+(p==='/'?'/index.html':p))})
+  }
+  requests.push(p)
+  const ok = json=>route.fulfill({json})
+  const fail = () => route.fulfill({status:503,json:{error:'hidden internal details'}})
+  if (p===failure) return fail()
+  const q = url.searchParams
+  switch(p) {
+    case '/api/sync': {
+      const devices = {desktop:'Studio',notebook:'Visual Studio Code · Probe',phone:'音乐'}
+      if (loggedIn) devices['宝宝手机']='私人设备'
+      return ok({deviceData:{devices,times:{},lastSeen:{desktop:now-2*hour,notebook:now,phone:now,'宝宝手机':now},
+        extra:{notebook:{wifi:'Lake House',battery:'85% · 充电中'},phone:{battery:'65%'}}},
+        chatHistory:messages.filter(m=>m.id>Number(q.get('since')))})
+    }
+    case '/api/history':
+      if(q.get('cursorTs')) return ok({history:[{...history[0],window_title:'上一天的记录'}],done:true})
+      return ok({history:history.slice(0,Number(q.get('pageSize'))).map(r=>loggedIn?{...r,lan:'192.0.2.5'}:r),
+        done:false,nextTs:now-500000,nextId:1})
+    case '/api/activity-stats':return ok(stats)
+    case '/api/sleep':return ok({days, updatedAt:midnight-5*hour})
+    case '/api/daily-summary':return ok(daily)
+    case '/api/visitor/init':return ok({profile:{id:visitor.id,name:visitor.userName}})
+    case '/api/visitor/ticket':return ok({ticket:'local'})
+    case '/api/visitor-stats':return ok({totalVisitors:358,todayVisitors:18,recentVisitors:[
+      {...visitor,hash:visitor.id},...['云间客','星河','小满'].map((userName,index)=>({
+        ...visitor, hash:'other'+index, id:undefined, isSelf:false, userName, preset:index+1,
+      })),
+    ]})
+    case '/api/visitor/fingerprint':case '/api/visitor/leave':return ok({})
+    case '/api/auth/login':
+      loggedIn=true
+      return ok({username:'user',token:'local-test',device:{name:'宝宝手机'},
+        profile:{provider:'google',model:'demo',baseUrl:'',apiKey:'local-only'}})
+    case '/api/auth/logout':
+      loggedIn=false
+      return ok({})
+    case '/api/admin/resources':return loggedIn?ok({resources}):fail()
+    case '/api/ai-data':return ok({merged:[{device:'phone',start:now-10000,end:now,window:'音乐'}]})
+    case '/api/ai-summary':return ok({summary:'**测试报告**',usedToday:1})
+    case '/api/ai-usage':return ok({usage:{cf:1}})
+    case '/api/chat':
+      if (failedSend) {failedSend=false;return fail()}
+      messages.push({ ...req.postDataJSON(),id:messages.length+1,timestamp:Date.now() })
+      return ok({success:true})
+    default:
+      issues.push('Unexpected route '+p)
+      return route.abort()
+  }
+}
+async function checkLayout(page,width,mode) {
+  await page.setViewportSize({width,height:width>760?960:844})
+  await page.evaluate(()=>document.fonts.ready)
+  const layout = await page.evaluate(()=>{
+    const box=s=>document.querySelector(s).getBoundingClientRect()
+    return {
+      width:document.documentElement.scrollWidth,
+      height:box('body').height,
+      chat:box('.chat').height,
+      main:box('main').width,
+      nav:box('nav').bottom,
+      hero:box('.hero').height,
+      landscape:getComputedStyle(document.querySelector('.landscape')).backgroundImage,
+    }
+  })
+  assert.ok(layout.width<=width, 'Overflow at '+width+' '+JSON.stringify(layout))
+  assert.ok(layout.height>1700 && layout.main>width*.4 && layout.chat<710 && layout.hero>140, JSON.stringify(layout))
+  if (width<=760) assert.equal(Math.round(layout.nav),844)
+  assert.match(layout.landscape,mode==='light'?/daylight/:/twilight/)
+}
+async function capture(page,name) {
+  if (!preview) return
+  const out=path('../../.wrangler/ui/')
+  await mkdir(out,{recursive:true})
+  await page.waitForTimeout(200)
+  await page.screenshot({path:out+browserName+'-'+name+'.png'})
+}
+async function checkA11y(page) {
+  if (browserName!=='chromium') return
+  if (!await page.evaluate(()=>!!window.axe)) await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')})
+  const violations = await page.evaluate(async () => (await window.axe.run(document,{
+    runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']},
+  })).violations.map(v => [v.id,v.nodes.slice(0,3).map(n=>[n.target,n.failureSummary])]))
+  if (violations.length) issues.push(violations)
+}
+try {
+  const page = await browser.newPage({viewport:{width:1440,height:960},hasTouch:true,reducedMotion:'reduce',timezoneId:'America/Chicago'})
+  page.setDefaultTimeout(6500)
+  page.on('pageerror', e=>issues.push(e.message))
+  await page.route('**/*',mock)
+  await page.routeWebSocket('**/api/presence**',ws=>{
+    ws.onMessage(()=>ws.send(JSON.stringify({type:'snapshot',visitors:[{
+      ...visitor,...(loggedIn?{ip:'2001:db8::42',ipv4:'192.0.2.1'}:{}),
+    }]})))
+  })
+  const btn = name=>page.getByRole('button',{name,exact:true})
+  const text = value=>page.getByText(value,{exact:true})
+  const show = async id => {
+    await page.locator('nav [href="#'+id+'"]').click()
+    await page.waitForFunction(id => document.querySelector('nav a[aria-current]')?.hash==='#'+id,id)
+  }
+  const close = () => page.locator('dialog[open] [aria-label="关闭"]').click()
+  await page.goto(origin)
+  await page.locator('.donut').waitFor()
+  await page.locator('.visitor-row').first().waitFor()
+  await page.locator('.history-table tbody tr').first().waitFor()
+  await page.locator('.plot').waitFor()
+  const heavy = ['/api/history','/api/activity-stats','/api/sleep','/api/daily-summary','/api/visitor-stats']
+  await page.waitForFunction(()=>document.querySelectorAll('.visitor-row').length===4)
+  assert.deepEqual(heavy.map(count),[1,1,1,1,1])
+  assert.equal(count('/api/admin/resources'),0)
+  assert.equal(await page.locator('.visitor-row').first().locator('dd').count(),4)
+  assert.equal(await page.locator('.visitor-row .ip').count(),0)
+  assert.equal(await page.locator('.app-device').count(),10)
+  assert.equal(await page.locator('.app-name').filter({hasText:/^Studio$/}).count(),3)
+  // The longest day fills the track. Other bars are scaled by total duration.
+  assert.deepEqual(await page.locator('.daily-bar').nth(4).locator('.chart-segment').evaluateAll(els=>
+    els.map(el=>[el.dataset.device,el.style.width,getComputedStyle(el).backgroundColor])),[
+      ['notebook','50%','rgb(251, 146, 60)'],['phone','25%','rgb(96, 165, 250)'],['desktop','25%','rgb(74, 222, 128)'],
+    ])
+  assert.doesNotMatch(await page.locator('body').innerText(),/Debug|msgs=|测试消息|指纹|纠正误合并|加载统计|生成 \/ 重试|宝宝手机|UTC calendar/)
+  for (const mode of ['dark','light']) {
+    if (mode==='light') await btn('切换到浅色').click()
+    for (const width of [1440,1280,1081,1001,1000,981,980,925,830,768,760,640,600,480,390,375,360,320]) {
+      await checkLayout(page,width,mode)
+      if ([1440,390].includes(width)) await capture(page,mode+width)
+    }
+    await checkA11y(page)
+  }
+  assert.deepEqual(heavy.map(count),[1,1,1,1,1])
+  await btn('查看笔记本电脑详情').click()
+  await page.locator('dialog[open]').getByText('Lake House').waitFor()
+  await close()
+  await btn('阅读全文').click()
+  await text('<em>文本</em>').waitFor()
+  await close()
+  await show('history')
+  await btn(longTitle).first().click()
+  await page.locator('dialog[open] h3').getByText(longTitle).waitFor()
+  await close()
+  await btn('下一页').click()
+  await btn('上一天的记录').waitFor()
+  await btn('上一页').click()
+  await btn(longTitle).first().waitFor()
+  assert.equal(count('/api/history'),2,'Back uses cached first page')
+  const range = page.locator('#records').getByLabel('时间范围')
+  await range.selectOption('3600000')
+  await range.selectOption('21600000')
+  await page.locator('.donut').waitFor()
+  await page.locator('.history-window').waitFor()
+  assert.equal(count('/api/history'),3)
+  assert.equal(count('/api/activity-stats'),2)
+  await range.selectOption('604800000')
+  await page.locator('.donut').waitFor()
+  await page.locator('.history-window').waitFor()
+  assert.equal(count('/api/history'),3)
+  assert.equal(count('/api/activity-stats'),2)
+  await btn('AI 总结').click()
+  await text('测试报告').waitFor()
+  await close()
+  await btn('AI 总结').click()
+  await text('测试报告').waitFor()
+  assert.equal(count('/api/ai-summary'),1,'Opening the current summary should reuse the result')
+  await close()
+  await show('statistics')
+  const share = page.locator('.share').first()
+  await share.tap()
+  assert.equal(await share.getAttribute('aria-pressed'),'true')
+  assert.equal(await page.locator('.donut span').innerText(),'笔记本电脑')
+  await share.tap()
+  assert.equal(await page.locator('.donut span').innerText(),'总时长')
+  await page.locator('.daily-bar').first().click()
+  assert.equal(await page.locator('.daily-detail p').count(),3)
+  await show('sleep')
+  const plot = page.getByRole('slider')
+  await plot.tap()
+  await page.locator('.plot .tip').waitFor()
+  await plot.press('Home')
+  for (let i=0;i<4;i++) await plot.press('ArrowRight')
+  assert.match(await plot.getAttribute('aria-valuetext'),/暂无记录/)
+  await plot.press('End')
+  assert.equal(await plot.getAttribute('aria-valuenow'),'30')
+  const computer = page.locator('#sleep').getByLabel('台式电脑')
+  await computer.uncheck()
+  await computer.check()
+  assert.equal(count('/api/sleep'),2)
+  await show('visitors')
+  await btn('设备动态').click()
+  await page.locator('.event').first().waitFor()
+  await btn('消息').click()
+  const message=page.getByRole('textbox',{name:'消息'})
+  await message.fill('保留草稿')
+  await btn('发送').click()
+  await text('消息未发送，请重试。').waitFor()
+  assert.equal(await message.inputValue(),'保留草稿')
+  await message.press('Enter')
+  await page.locator('.conversation .own').getByText('保留草稿').waitFor()
+  await show('overview')
+  await btn('登录').click()
+  await page.getByLabel('密码').fill('test')
+  await page.locator('dialog[open]').getByRole('button',{name:'登录'}).click()
+  await page.locator('.resource-usage-card').first().waitFor()
+  await page.getByText(/最近 IPv4/).first().waitFor()
+  assert.equal(count('/api/admin/resources'),1)
+  assert.equal(await page.locator('.resource-usage-card').count(),9)
+  assert.equal(await page.locator('.resource-usage-ring').nth(1).innerText(),'55.7%')
+  assert.equal(await page.locator('.resource-usage-ring').last().innerText(),'—')
+  await page.locator('th.lan').waitFor({state:'attached'})
+  for(const width of [320,375,420,760,768,800,930,1081,1440]) await checkLayout(page,width,'light')
+  await capture(page,'account')
+  await show('resources')
+  await capture(page,'resources')
+  await checkA11y(page)
+  await btn('账号设置').click()
+  await btn('退出登录').click()
+  await page.waitForFunction(()=>!document.body.innerText.includes('宝宝手机') && !document.body.innerText.includes('192.0.2.1'))
+  assert.equal(await page.locator('#resources').count(),0)
+  assert.equal(await page.evaluate(()=>localStorage.getItem('fl_ai_key')),null)
+  failure='/api/activity-stats'
+  await range.selectOption('86400000')
+  await page.locator('#statistics [role=alert]').waitFor()
+  failure=''
+  await page.locator('#statistics').getByText('重试').click()
+  await page.locator('.donut').waitFor()
+  await page.reload()
+  await page.locator('.donut').waitFor()
+  await checkLayout(page,390,'light')
+  await btn('切换到深色').click()
+  await checkLayout(page,390,'dark')
+  assert.deepEqual(issues,[])
+  console.log(browserName+' passed theme, 18 widths, mobile navigation, settings, history, chart filters, caching, chat, sleep, visitor and resource checks.')
+} finally {
+  await browser.close()
+}

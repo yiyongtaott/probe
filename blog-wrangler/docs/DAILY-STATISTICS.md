@@ -23,7 +23,7 @@ Sleep uses the previous 14 hours of context and shares one input across both pho
 
 Activity requests accept exact `start` and `end` milliseconds or a rolling `range` in milliseconds. Complete calendar days use saved totals and the full per-device distribution in chunks. Each request can repair up to two missing or dirty complete days plus partial boundaries. Check `pending` before interpreting a partial result. Activity charts share five-minute snapshot boundaries across the page and Worker. Rolling ranges end at the boundary, while exact intervals retain their endpoints. The public selection uses the default edge cache. The restricted phone uses a separate named cache scoped to the authenticated account. Every restricted request checks the session before cache access. A partial hit queries only missing devices. A cold request reads both groups together. Edge entries are local to the serving data center. Single and batch reports mark affected saved days in the same D1 batch as the history mutation.
 
-The dashboard loads activity charts after a 250 ms debounce, recent visitors independently of WebSocket success, and account resources on sign-in. Resource measurements are reused for five minutes per Worker instance. The first history page loads on mount and after sign-in or sign-out, above the activity charts. Filter changes, further pages and manual AI require explicit actions. The ten-second device and chat poll stops in hidden tabs. WebSocket presence continues. Quota error 7500 pauses retries through the next UTC midnight and leaves loaded data visible. The Worker logs timings, SQL counts, D1 row totals, computed and reused dates, and cache hits without logging request values.
+The first history page loads above the activity charts on mount and after an account change. Both sections reload automatically 300 ms after a filter change. In-page caches reuse matching history and chart requests for five minutes and sleep requests for 24 hours. Further pages and manual AI analysis require explicit actions. Recent visitors load independently of WebSocket success. The browser waits one minute before repeating recognition for the same stored credential. Account resources load on sign-in and successful measurements are reused for five minutes per Worker instance. The ten-second device and chat poll stops in hidden tabs. WebSocket presence continues. Quota error 7500 pauses retries through the next UTC midnight and leaves loaded data visible. The Worker logs timings, SQL counts, D1 row totals, computed and reused dates, and cache hits without logging request values.
 
 Retention keeps the existing 1,095-day, three-million per-device and 8.5-million global thresholds with a 7.5-million low-water target. The maximum history ID gates expensive checks. A conservative allowance of 12,000 writes limits raw deletions to 3,000 with three secondary indexes. Title collection checks 128 candidates using the reference index. Vitals collection advances by 20,000 history IDs per cleanup and removes new references from the candidate set with triggers. This avoids building a full reference index under the free write budget.
 
@@ -31,15 +31,12 @@ Retention keeps the existing 1,095-day, three-million per-device and 8.5-million
 
 Use an empty isolated Wrangler persistence directory, the synthetic base in `tests/base-statistics.sql`, then migrations in order. Build the frontend and start Wrangler with `--test-scheduled` and the same persistence directory. For fingerprint tests set local `FINGERPRINT_MODE` to `enabled` and supply a local fixture HMAC key. The installed local runtime required a compatibility override of `2026-06-08`. The release configuration retains `2026-06-15`.
 
-Point `PROBE_TEST_ORIGIN` to the local server and `PROBE_PLAYWRIGHT` to the local Playwright module. Run from the project directory with Node supporting `node:sqlite`.
+For integration tests set `PROBE_TEST_ORIGIN` to your isolated local Worker. Use a Node version that supports `node:sqlite`. See [dashboard validation](DASHBOARD.md#validation) for the browser setup.
 
 ```powershell
 node --test tests/*.test.mjs
-node tests/fingerprint-integration.mjs
-node tests/browser-smoke.cjs
-node tests/chart-colors.cjs
-node tests/polling.cjs
-node tests/fingerprint-browser.cjs
+npm --prefix frontend run build
+npm --prefix frontend run test:ui
 ```
 
 December 13 local validation passed 31 tests, the fingerprint integration and four browser scripts. The local sleep replay used one claim query, zero writes and zero recomputed dates. A 100-request fixture read no raw sleep inputs. A simulated 30-minute background interval produced no sync polls and a single sync on return. Synthetic tests cover successful AI generation. The local Worker had no external AI account configured and exercised the failure path.

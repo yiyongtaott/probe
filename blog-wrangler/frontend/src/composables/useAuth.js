@@ -8,6 +8,7 @@ const authToken = ref(localStorage.getItem('fl_auth_token') || '')
 const authName = ref(localStorage.getItem('fl_auth_name') || '')
 const authDevice = ref(localStorage.getItem('fl_auth_device') || '')
 const authLoading = ref(false)
+const restoring = ref(false)
 const authStatus = ref('')
 
 // ── 模块级共享：其他 composable / 组件直接使用，避免重复定义 ──
@@ -32,19 +33,13 @@ export function useAuth() {
 
   function applyAiProfile(profile, aiComposable) {
     if (!profile || !aiComposable) return
-    aiComposable.aiProvider.value = profile.provider || aiComposable.aiProvider.value
-    aiComposable.aiBaseUrl.value = profile.baseUrl || aiComposable.aiBaseUrl.value
-    aiComposable.aiApiKey.value = profile.apiKey || ''
-    aiComposable.aiModel.value = profile.model || aiComposable.aiModel.value
-    aiComposable.saveAiConfig()
-    if (aiComposable.aiMergedData.value) {
-      aiComposable.buildPrompt(aiComposable.aiMergedData.value.devices || [])
-    }
+    aiComposable.applyConfig(profile)
   }
 
   async function restoreLogin(aiComposable) {
     const token = authToken.value
     if (!token) return
+    restoring.value = true
     try {
       const res = await request(API_BASE + '/api/user/ai-config', { headers: authHeaders() })
       if (!res.ok && res.status !== 401) return
@@ -65,10 +60,13 @@ export function useAuth() {
       localStorage.removeItem('fl_auth_name')
       localStorage.removeItem('fl_auth_device')
       authStatus.value = '登录已过期'
+    } finally {
+      restoring.value = false
     }
   }
 
   async function login(aiComposable) {
+    if (authLoading.value) return
     authLoading.value = true
     authStatus.value = ''
     try {
@@ -78,7 +76,10 @@ export function useAuth() {
         body: JSON.stringify({ username: authUser.value, password: authPass.value }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || '登录失败')
+      if (!res.ok) {
+        authStatus.value = res.status === 401 ? '账号或密码有误' : '暂时无法登录，请稍后再试。'
+        return
+      }
       authToken.value = data.token
       authName.value = data.username
       authPass.value = ''
@@ -88,8 +89,8 @@ export function useAuth() {
       if (data.device) applyDevice(data.device)
       if (aiComposable) applyAiProfile(data.profile, aiComposable)
       authStatus.value = '已加载账号配置'
-    } catch (e) {
-      authStatus.value = '登录失败：' + e.message
+    } catch {
+      authStatus.value = '暂时无法登录，请稍后再试。'
     } finally {
       authLoading.value = false
     }
@@ -115,6 +116,7 @@ export function useAuth() {
     authName,
     authDevice,
     authLoading,
+    restoring,
     authStatus,
     authHeaders,
     applyAiProfile,

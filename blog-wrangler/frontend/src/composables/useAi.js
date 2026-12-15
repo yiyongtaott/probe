@@ -1,38 +1,45 @@
 import { request } from './requests'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { API_BASE, fmtDuration, devCode, getDeviceName } from '../utils/helpers'
-import { authHeaders } from './useAuth'
+import { authHeaders, authState } from './useAuth'
 
 const aiLoading = ref(false)
-const dailySummary = ref('')
+const dailySummary = ref(null)
+const dailyLoading = ref(true)
+const dailyError = ref(false)
 const aiSummary = ref('')
 let manualSummaryGeneration = 0
-const mergedInfo = ref('')
 const aiMergedData = ref(null)
 const aiPrompt = ref('')
-const aiForced = ref(false)
-const aiBucketMin = ref(5)
 const aiUsageToday = ref({})
-const aiProvider = ref(localStorage.getItem('fl_ai_provider') || 'cf')
-const aiModel = ref(localStorage.getItem('fl_ai_model') || '@cf/qwen/qwen2.5-coder-32b-instruct')
-const aiBaseUrl = ref(localStorage.getItem('fl_ai_baseurl') || '')
-const aiApiKey = ref(localStorage.getItem('fl_ai_key') || '')
-const aiModelList = ref([])
-const aiModelsLoading = ref(false)
+const aiProvider = ref('cf')
+const aiModel = ref('@cf/qwen/qwen2.5-coder-32b-instruct')
+const aiBaseUrl = ref('')
+const aiApiKey = ref('')
+
+// Account settings stay in memory. On logout, restore the browser's own preferences.
+watch(authState().authToken, token => {
+  if (token) return
+  aiProvider.value = localStorage.getItem('fl_ai_provider') || 'cf'
+  aiModel.value = localStorage.getItem('fl_ai_model') || '@cf/qwen/qwen2.5-coder-32b-instruct'
+  aiBaseUrl.value = localStorage.getItem('fl_ai_baseurl') || ''
+  aiApiKey.value = localStorage.getItem('fl_ai_key') || ''
+}, { immediate:true, flush:'sync' })
 
 export function useAi() {
   async function loadDailySummary() {
-
+    dailyLoading.value = true
+    dailyError.value = false
     try {
       const response = await request(API_BASE + '/api/daily-summary')
-      if (!response.ok) throw new Error('Failed to load daily summary')
-      const { latest, attempt } = await response.json()
-
-      if (latest) {
-        dailySummary.value = latest.summary + '\n\n自动总结 · ' + new Date(latest.start_ms).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) + ' — ' + new Date(latest.end_ms).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) + '（北京时间）'
-      }
-      if (attempt?.status === 'failed') dailySummary.value += '\n最近一次自动总结失败，保留上次成功结果。'
-    } catch { /* Manual summary remains available. */ }
+      if (!response.ok) throw new Error()
+      const { latest } = await response.json()
+      dailySummary.value = latest?.summary ? latest : null
+    } catch {
+      dailyError.value = true
+    } finally {
+      dailyLoading.value = false
+    }
   }
 
   // ── 从服务端拉取设备合并数据 ──
@@ -53,17 +60,13 @@ export function useAi() {
   async function prepareAiData(historyDevices, start, end) {
     aiMergedData.value = null
     aiPrompt.value = ''
-    aiForced.value = false
-    mergedInfo.value = ''
     if (!historyDevices || historyDevices.length === 0) return
     const devs = historyDevices.join(',')
     const generation = manualSummaryGeneration
     const data = await fetchAiData(devs, start, end)
     if (generation !== manualSummaryGeneration) return
-    if (!data || !data.merged) {
-      mergedInfo.value = '（获取合并数据失败）'
-      return
-    }
+    if (!data || !data.merged) throw new Error('Activity data unavailable')
+    if (!data.merged.length) return
     aiMergedData.value = {
       merged: data.merged,
       rollups: data.rollups,
@@ -79,13 +82,11 @@ export function useAi() {
     const base = aiMergedData.value
     if (!base) {
       aiPrompt.value = ''
-      mergedInfo.value = ''
       return
     }
     const limitKB = aiProvider.value === 'cf' ? 60 : 300
     const limit = limitKB * 1024
     const gapSteps = [5, 10, 20, 30, 60, 120, 240]   // 合并间隔(分钟)，从服务端粒度起逐级放大
-    aiForced.value = false
     let chosen = null
 
     for (const gap of gapSteps) {
@@ -95,20 +96,7 @@ export function useAi() {
       chosen = { gap, merged, prompt, bytes }
       if (bytes <= limit) break
     }
-    if (chosen.bytes > limit) aiForced.value = true
-
     aiPrompt.value = chosen.prompt
-    aiBucketMin.value = chosen.gap
-
-    const kb = (chosen.bytes / 1024).toFixed(1)
-    let info = '合并 ' + chosen.merged.length + ' 段 / 原始 ' + (base.totalSessions || 0) + ' 条 · ' + kb + ' KB'
-    if (!base.complete) info += ' · 超安全上限'
-    if (aiForced.value) {
-      info += ' · ⚠数据量过大，放大到4小时间隔仍超 ' + limitKB + 'KB，将强制总结'
-    } else if (chosen.gap > 5) {
-      info += ' · ⚠数据量较大，已自动按' + bucketLabel(chosen.gap) + '间隔合并压缩'
-    }
-    mergedInfo.value = info
   }
 
   // ── 把服务端已合并的段按更大间隔二次合并（间隔式，与服务端 mergeSessions 口径一致）──
@@ -134,10 +122,6 @@ export function useAi() {
       }
     }
     return out.sort((a, b) => (a.start || 0) - (b.start || 0))
-  }
-
-  function bucketLabel(min) {
-    return (min % 60 === 0) ? (min / 60) + '小时' : min + '分钟'
   }
 
   // ── 紧凑时间线 ──
@@ -201,7 +185,7 @@ export function useAi() {
   function resetManual() {
     manualSummaryGeneration++
     aiLoading.value = false
-    aiSummary.value = mergedInfo.value = aiPrompt.value = ''
+    aiSummary.value = aiPrompt.value = ''
     aiMergedData.value = null
   }
 
@@ -209,6 +193,7 @@ export function useAi() {
     if (aiLoading.value) return
     const generation = ++manualSummaryGeneration
     aiLoading.value = true
+    aiSummary.value = ''
     try {
       const end = Date.now()
       await prepareAiData([...devices], end - Number(range), end)
@@ -216,11 +201,10 @@ export function useAi() {
       if (!aiPrompt.value) { aiSummary.value = '暂无可总结的数据'; return }
       const summary = await callAi(aiPrompt.value)
       if (generation !== manualSummaryGeneration) return
-      const note = aiForced.value ? '⚠ 数据量过大，压缩后仍超限，已强制总结：\n\n' : ''
-      aiSummary.value = note + (summary || '（未能获取总结）')
-    } catch (e) {
+      aiSummary.value = summary || '暂无可用总结。'
+    } catch {
       if (generation !== manualSummaryGeneration) return
-      aiSummary.value = '（AI 接口请求失败: ' + e.message + '）'
+      aiSummary.value = '暂时无法生成总结，请检查模型设置或稍后再试。'
     } finally {
       if (generation !== manualSummaryGeneration) return
       aiLoading.value = false
@@ -240,10 +224,11 @@ export function useAi() {
       body: JSON.stringify(body),
     })
     const data = await res.json()
+    if (!res.ok || data.error) throw new Error('AI request failed')
     if (data.usedToday != null) {
       aiUsageToday.value = { ...aiUsageToday.value, [aiProvider.value]: data.usedToday }
     }
-    return data.summary || ''
+    return (data.summary || '').replace(/\n+\(note: selected CF model [^\n]+\)$/, '')
   }
 
   async function fetchAiUsage() {
@@ -256,98 +241,44 @@ export function useAi() {
     } catch (e) { /* ignore */ }
   }
 
-  // ── 模型配置管理 ──
-  function saveAiConfig(authToken) {
-    localStorage.setItem('fl_ai_provider', aiProvider.value)
-    localStorage.setItem('fl_ai_model', aiModel.value)
-    localStorage.setItem('fl_ai_baseurl', aiBaseUrl.value)
-    localStorage.setItem('fl_ai_key', aiApiKey.value)
-    if (!authToken) return
-    fetch(API_BASE + '/api/user/ai-config', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: 'Bearer ' + authToken,
-      },
-      body: JSON.stringify({
-        provider: aiProvider.value,
-        baseUrl: aiBaseUrl.value,
-        apiKey: aiApiKey.value,
-        model: aiModel.value,
-      }),
-    }).catch(() => { /* ignore sync errors */ })
+  function applyConfig(profile) {
+    aiProvider.value = profile.provider
+    aiModel.value = profile.model
+    aiBaseUrl.value = profile.baseUrl || ''
+    aiApiKey.value = profile.apiKey || ''
+    if (aiMergedData.value) buildPrompt(aiMergedData.value.devices || [])
   }
 
-  function onProviderChange() {
-    if (aiProvider.value === 'cf' && !aiModel.value.startsWith('@cf/')) {
-      aiModel.value = '@cf/qwen/qwen2.5-coder-32b-instruct'
-    }
-    if (aiProvider.value === 'openai' && aiModel.value.startsWith('@cf/')) {
-      aiModel.value = 'gpt-4o-mini'
-    }
-    if (aiProvider.value === 'google' && aiModel.value.startsWith('@cf/')) {
-      aiModel.value = 'gemini-1.5-flash'
-    }
-    aiModelList.value = []
-    saveAiConfig()
-    if (aiMergedData.value) {
-      buildPrompt(aiMergedData.value.devices || [])
-    }
-  }
-
-  async function fetchModels() {
-    if (aiProvider.value === 'cf') return
-    if (!aiApiKey.value) { alert('请先填写 API Key'); return }
-    aiModelsLoading.value = true
-    try {
-      const res = await request(API_BASE + '/api/models', {
+  async function saveAiConfig(profile, token) {
+    if (token) {
+      const response = await request(API_BASE + '/api/user/ai-config', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          provider: aiProvider.value,
-          baseUrl: aiBaseUrl.value,
-          apiKey: aiApiKey.value,
-        }),
+        headers: { ...authHeaders(), 'Content-Type':'application/json' },
+        body: JSON.stringify(profile),
       })
-      const d = await res.json()
-      if (d.error) alert('获取模型失败: ' + d.error)
-      aiModelList.value = d.models || []
-      if (aiModelList.value.length && !aiModelList.value.includes(aiModel.value)) {
-        aiModel.value = aiModelList.value[0]
-      }
-      saveAiConfig()
-    } catch (e) {
-      alert('获取模型失败: ' + e.message)
-    } finally {
-      aiModelsLoading.value = false
+      if (!response.ok || authHeaders().Authorization !== 'Bearer ' + token) throw new Error()
+    } else {
+      localStorage.setItem('fl_ai_provider', profile.provider)
+      localStorage.setItem('fl_ai_model', profile.model)
+      localStorage.setItem('fl_ai_baseurl', profile.baseUrl)
+      localStorage.setItem('fl_ai_key', profile.apiKey)
     }
+    applyConfig(profile)
+  }
+
+  async function fetchModels({provider, baseUrl, apiKey}) {
+    const res = await request(API_BASE + '/api/models', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({provider, baseUrl, apiKey}),
+    })
+    if (!res.ok) throw new Error()
+    return (await res.json()).models || []
   }
 
   return {
-    dailySummary, loadDailySummary, resetManual,
-    aiLoading,
-    aiSummary,
-    mergedInfo,
-    aiMergedData,
-    aiPrompt,
-    aiForced,
-    aiBucketMin,
-    aiUsageToday,
-    aiProvider,
-    aiModel,
-    aiBaseUrl,
-    aiApiKey,
-    aiModelList,
-    aiModelsLoading,
-    prepareAiData,
-    buildPrompt,
-    openAiSummary,
-    fetchAiUsage,
-    saveAiConfig,
-    onProviderChange,
-    fetchModels,
-    fmtDuration,
-    devCode,
-    getDeviceName,
+    dailySummary, dailyLoading, dailyError, loadDailySummary, resetManual,
+    aiLoading, aiSummary, aiUsageToday, aiProvider, aiModel, aiBaseUrl, aiApiKey,
+    openAiSummary, fetchAiUsage, applyConfig, saveAiConfig, fetchModels,
   }
 }

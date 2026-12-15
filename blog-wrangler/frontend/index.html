@@ -2,14 +2,24 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>FLandre.Sys — 易涌涛的个人博客 | FlandreTiamat Probe 跨设备活动监控</title>
 
   <!-- SEO Meta -->
   <meta name="description" content="易涌涛的个人博客 — FlandreTiamat (FLandre.Sys) 跨设备活动监控平台，通过 Probe 实时追踪桌面、笔记本、手机三端窗口活动并结合 AI 智能分析。关联别名 Lilith、Lizz。">
   <meta name="keywords" content="probe, flandretiamat, FlandreTiamat, Lilith, Lizz, 易涌涛的个人博客, FLandre.Sys, 跨设备活动监控, Cloudflare Workers">
   <meta name="author" content="易涌涛 (FlandreTiamat)">
-  <meta name="theme-color" content="#0a0a0f">
+  <meta name="theme-color" content="#0d101c">
+  <script>
+    document.documentElement.classList.add('booting')
+    window.setTimeout(() => document.documentElement.classList.remove('booting'), 8000)
+    try {
+      if (localStorage.getItem('probe_theme') === 'light') {
+        document.documentElement.dataset.theme = 'light'
+        document.querySelector('meta[name="theme-color"]').content = '#f3f5fc'
+      }
+    } catch {}
+  </script>
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://flandretiamat.dpdns.org/">
 
@@ -27,8 +37,7 @@
   <meta name="twitter:description" content="易涌涛的个人博客 — FlandreTiamat 跨设备活动监控平台，通过 Probe 实时追踪三端窗口活动并结合 AI 智能分析。">
 
   <!-- Favicon + Performance -->
-  <link rel="icon" href="https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/svg/1f50d.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="icon" href="/probe.svg" type="image/svg+xml">
 
   <!-- Structured Data: WebSite -->
   <script type="application/ld+json">
@@ -65,10 +74,19 @@
 
   <!-- Pre-render styles (replaced by Vue on mount; only styles .seo-prerender wrapper) -->
   <style>
-    [v-cloak]{display:none!important}
-    .seo-prerender{background:#0a0a0f;color:#e2e8f0;font-family:'SF Mono','Courier New',monospace;padding:1.5rem;max-width:48rem;margin:0 auto;min-height:100vh}
-    .seo-prerender h1{font-size:1.5rem;margin:0 0 0.25rem;color:#fff}
-    .seo-prerender h2{font-size:1.1rem;margin:1.25rem 0 0.5rem;color:#22d3ee}
+    html{background:#0d101c;color:#eff1ff;color-scheme:dark}
+    html[data-theme=light]{background:#f3f5fc;color:#1e263e;color-scheme:light}
+    body{margin:0}
+    .booting .seo-prerender,.launch{display:none}
+    .booting .launch{min-height:100vh;min-height:100svh;display:grid;place-content:center;justify-items:center;gap:12px;font:600 20px system-ui,sans-serif}
+    .launch img{image-rendering:pixelated}
+    @media(prefers-reduced-motion:no-preference){
+      .launch img{animation:float .9s ease-in-out alternate infinite}
+      @keyframes float{to{transform:translateY(-7px)}}
+    }
+    .seo-prerender{font-family:system-ui,sans-serif;padding:1.5rem;max-width:48rem;margin:0 auto;min-height:100vh}
+    .seo-prerender h1{font-size:1.5rem;margin:0 0 0.25rem}
+    .seo-prerender h2{font-size:1.1rem;margin:1.25rem 0 0.5rem}
     .seo-prerender p{margin:0.5rem 0;line-height:1.7;font-size:0.9rem}
     .seo-prerender ul{padding-left:1.5rem;margin:0.5rem 0}
     .seo-prerender li{margin:0.25rem 0;font-size:0.85rem}
@@ -77,6 +95,7 @@
 </head>
 <body>
   <div id="app">
+    <div class="launch" role="status"><img width="48" height="48" src="/probe.svg" alt="">Probe</div>
     <div class="seo-prerender">
       <header>
         <h1>FLandre.Sys — 易涌涛的个人博客</h1>
@@ -104,7 +123,6 @@
       </footer>
     </div>
   </div>
-  <div id="boot-fallback" class="boot-fallback">Loading frontend...</div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

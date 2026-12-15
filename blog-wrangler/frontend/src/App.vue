@@ -1,10 +1,16 @@
 <script setup>
-import { onMounted, onBeforeUnmount } from 'vue'
+import { onMounted, onBeforeUnmount, ref } from 'vue'
+import { ArrowUp, ArrowUpRight } from '@lucide/vue'
 import StatusHeader from './components/StatusHeader.vue'
+import Panorama from './components/Panorama.vue'
 import DeviceCards from './components/DeviceCards.vue'
+import DailyBrief from './components/DailyBrief.vue'
 import OnlineUsers from './components/OnlineUsers.vue'
-import LogTerminal from './components/LogTerminal.vue'
+import ChatPanel from './components/ChatPanel.vue'
 import HistoryPanel from './components/HistoryPanel.vue'
+import SleepCharts from './components/SleepCharts.vue'
+import ResourcePanel from './components/ResourcePanel.vue'
+import SettingsDialog from './components/SettingsDialog.vue'
 
 import { chatState } from './composables/useChat'
 import { useHeartbeat } from './composables/useHeartbeat'
@@ -13,9 +19,10 @@ import { useAuth } from './composables/useAuth'
 import { useAi } from './composables/useAi'
 
 const hb = useHeartbeat()
-
 const auth = useAuth()
 const ai = useAi()
+const settings = ref(null)
+const openSettings = tab => settings.value?.open(tab)
 
 let syncTimer
 function pause() {
@@ -35,8 +42,6 @@ onMounted(() => {
   window.addEventListener('pageshow', resume)
   resume()
   hb.start()
-
-
   auth.restoreLogin(ai)
   ai.loadDailySummary()
 })
@@ -51,40 +56,36 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="scan-line"></div>
-
-  <svg class="circuit-bg" width="100%" height="100%">
-    <defs>
-      <linearGradient id="neonGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" style="stop-color: var(--neon-blue); stop-opacity:0.5" />
-        <stop offset="100%" style="stop-color: var(--neon-purple); stop-opacity:0.5" />
-      </linearGradient>
-      <pattern id="circuitGrid" width="80" height="80" patternUnits="userSpaceOnUse">
-        <path d="M 80 0 L 0 0 0 80" fill="none" stroke="var(--grid-color)" stroke-width="1.5"/>
-      </pattern>
-    </defs>
-    <rect width="100%" height="100%" fill="url(#circuitGrid)" />
-    <path class="circuit-path" d="M -100 200 Q 300 100 500 400 T 900 100" />
-    <path class="circuit-path" d="M 1200 50 Q 800 300 400 100 T -100 500" />
-  </svg>
-
-  <div id="app" class="min-h-screen p-4 md:p-8 fade-in" v-cloak>
-    <div class="max-w-6xl mx-auto">
-      <StatusHeader />
-      <p v-if="quotaWarning" role="alert" class="text-amber-300">{{ quotaWarning }}</p>
-      <DeviceCards />
-      <OnlineUsers />
-      <LogTerminal />
-      <HistoryPanel />
-
-      <footer class="py-8 border-t border-white/5 text-center font-mono text-sm text-slate-600">
-        <div class="flex flex-col md:flex-row justify-between items-center gap-4 mb-4">
-          <p class="text-xs tracking-widest">神经连接协议 v4.9.5_7</p>
-          <p class="text-xs text-cyan-500/60 pulse-subtle">数据流已加密</p>
-          <p class="text-xs tracking-widest">建立于: 2026-01-10</p>
-        </div>
-        <p class="text-[10px] text-slate-700">本终端提供跨设备信息流的可视化呈现</p>
-      </footer>
+  <a class="skip" href="#devices">跳至设备状态</a>
+  <StatusHeader @settings="openSettings" />
+  <main class="shell">
+    <Panorama />
+    <p v-if="quotaWarning" role="alert" class="notice">{{ quotaWarning }}</p>
+    <DeviceCards />
+    <DailyBrief />
+    <HistoryPanel @settings="openSettings" />
+    <SleepCharts />
+    <div class="community section" id="visitors">
+      <OnlineUsers @settings="openSettings" />
+      <ChatPanel @settings="openSettings" />
     </div>
-  </div>
+    <ResourcePanel />
+  </main>
+  <footer class="shell space">
+    <a href="https://yiyongtaott.github.io/.yyt/" class="inline">© FlandreTiamat <ArrowUpRight /></a>
+    <a class="inline" href="#overview">回到顶部 <ArrowUp /></a>
+  </footer>
+  <SettingsDialog ref="settings" />
 </template>
+
+<style scoped>
+.skip {position:fixed;z-index:100;top:-100px;left:16px;padding:10px 16px;background:var(--surface);border-radius:9px}
+.skip:focus {top:12px}
+.community {display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);gap:var(--gap)}
+footer {padding-block:24px 38px;color:var(--muted);font-size:13px}
+footer a {padding-block:6px}
+footer a:hover {color:var(--accent)}
+footer svg.lucide {width:15px;height:15px}
+@media(max-width:980px){.community{grid-template-columns:100%}}
+@media(max-width:760px){footer {padding-bottom:calc(90px + env(safe-area-inset-bottom))}}
+</style>

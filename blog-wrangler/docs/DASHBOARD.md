@@ -1,5 +1,15 @@
 ﻿# Dashboard analytics and presence
 
+## Presentation
+
+The Vue dashboard stores the theme in `probe_theme` and respects reduced motion. Wide screens use a sticky header and narrow screens use bottom navigation. The two landscapes and device sprites are reproducible with `npm --prefix frontend run art`. The bundle includes Lucide icons and self-hosted Space Grotesk and Pixelify Sans fonts. Their licenses ship in `frontend/public/`.
+
+Open a device or a history row for details. History and activity charts share device and time filters. Select a device in the donut to pin its share, expand a day to see its breakdown, or inspect a night on the sleep band. The daily brief opens in a dialog. A manual AI result stays available until the selection or account changes.
+
+The visitor list separates foreground and background time for both this session and the visitor lifetime. Online visitors are excluded from the recent list. Chat and device updates have separate tabs. Account resources load automatically for signed-in users.
+
+The production build checks file count and individual file sizes against the [Workers Free static asset limits](https://developers.cloudflare.com/workers/platform/limits/#static-assets). Check the independent Worker bundle size with `wrangler deploy --dry-run`.
+
 ## Features
 
 See [daily statistics](DAILY-STATISTICS.md) for caching, backfill and deployment verification.
@@ -24,7 +34,7 @@ The Worker exports `PresenceRoom` and requires the `PRESENCE` Durable Object bin
 
 The default scheduled-summary account is `FlandreTiamat`. Override it with `DAILY_SUMMARY_USER` if needed. Save its external AI provider, model, base URL, and API key using the existing account configuration UI. An unavailable or missing provider leaves the previous successful summary intact and records an error. The public scheduled summary excludes private devices.
 
-Authenticated users can use `POST /api/admin/daily-summary`, also exposed by the resource panel, to generate or retry the latest scheduled 07:00 window. Successful results are reused rather than regenerated.
+Authenticated users can use `POST /api/admin/daily-summary` to generate or retry the latest scheduled 07:00 window. Successful results are reused rather than regenerated.
 
 Configure these Worker secrets/variables for the resource panel:
 
@@ -42,7 +52,15 @@ Run `npm run build` in `frontend`, `node --test tests/dashboard.test.mjs tests/r
 
 For integration tests, apply the new migration to a prepared local database, start `npx wrangler dev --local --test-scheduled`, and set `PROBE_TEST_ORIGIN=http://127.0.0.1:8787` before running the test file. The integration tests create local visitor fixtures. The existing repository tracks a local Wrangler database; prefer an isolated `--persist-to` directory for future runs.
 
-`tests/browser-smoke.cjs` uses Playwright and locally installed Microsoft Edge. Set `PROBE_PLAYWRIGHT` to the installed Playwright module directory. It verifies avatar decoding, persistent browser identity, login/logout panel visibility, and desktop/mobile rendering. Screenshots are local test artifacts.
+Run the fixture-based Playwright tests from the project directory after installing frontend dependencies. They use the built assets and intercept API calls. Chromium also runs axe-core accessibility checks.
+
+```powershell
+npm --prefix frontend run build
+node frontend/node_modules/playwright/cli.js install chromium webkit firefox
+npm --prefix frontend run test:ui
+```
+
+Set `PROBE_BROWSER` to `webkit` or `firefox` for the other engines. Set `PROBE_CHANNEL=msedge` only with Chromium to use installed Microsoft Edge. Set `PROBE_SCREENSHOTS=true` to save local previews in `.wrangler/ui/`.
 
 On 2026-12-13, local unit/integration checks, frontend production build, browser smoke checks, and deployment dry-run were exercised. Local Wrangler 4.97.0 required `--compatibility-date 2026-06-08` because its bundled runtime is older than the repository's deployment compatibility date; the deployment configuration was left unchanged. Cloudflare `whoami` failed while refreshing the OAuth token with HTTP 400 and reported not logged in. No remote migration, deployment, real Google AI call, or live account metrics verification was performed during this validation.
 
@@ -70,7 +88,7 @@ Version `5c1d5fbf-f7e2-492c-9dba-4b69546713f6` deployed fixed device colors, dev
 
 ## Fingerprint-assisted visitor grouping
 
-FingerprintJS 5.3.0 is pinned, bundled locally, and licensed under MIT. Its optional monitoring is disabled. Collection runs asynchronously with a three-second timeout; two independent acquisitions must agree for each strong group. Canvas, WebGL, offline audio, and font/measurement results are SHA-256 hashed before submission. Error/status values and unavailable sources do not count as matching evidence. Environment hints are hashed separately; no canvas image, audio recording, or font list is uploaded.
+FingerprintJS 5.3.0 is pinned, bundled locally, and licensed under MIT. Its optional monitoring is disabled. Collection runs asynchronously with a eight-second timeout; two independent acquisitions must agree for each strong group. Canvas, WebGL, offline audio, and font/measurement results are SHA-256 hashed before submission. Error/status values and unavailable sources do not count as matching evidence. Environment hints are hashed separately; no canvas image, audio recording, or font list is uploaded.
 
 `POST /api/visitor/fingerprint` requires the existing visitor credential, accepts version 1 component digests with a 4 KB payload limit, and permits one submission per credential per minute. The Worker adds its own browser/platform parsing and available Cloudflare HTTP/TLS, ASN, country and client-hint diagnostics. Network information never establishes identity and is not a matching requirement. JA3/JA4 and commercial APIs are not required. The server HMACs client digests using `FINGERPRINT_HMAC_KEY` before storage.
 
@@ -80,7 +98,7 @@ At least three strong groups must exactly match a unique reference with the same
 
 The presence coordinator serializes matching/splitting, tracks group time once per confirmed one-second tick, and retains the original per-credential counters. Durable checkpoints apply profile and group increments idempotently. Group time starts after association; prior per-member time is labeled historical and not summed into the group. Historical groups are not retrospectively redistributed after a split. Recent visitors are ranked by group before applying the list limit. IP access remains authenticated, including nested WebSocket members.
 
-Administrator-only `GET /api/visitor/fingerprint/details?groupId=...` exposes member/profile and request-context diagnostics, not credentials or component digests. `POST /api/visitor/fingerprint/split` accepts `visitorId`, removes membership and permanently blocks automatic reassociation for that credential. The UI provides these operations in group details. Same-browser matching never restores login, nickname editing, or avatar ownership. Preexisting profiles without fingerprints remain independent, even when IP addresses match.
+Administrator-only `GET /api/visitor/fingerprint/details?groupId=...` exposes member/profile and request-context diagnostics, not credentials or component digests. `POST /api/visitor/fingerprint/split` accepts `visitorId`, removes membership and permanently blocks automatic reassociation for that credential. These operations are API-only. Same-browser matching never restores login, nickname editing, or avatar ownership. Preexisting profiles without fingerprints remain independent, even when IP addresses match.
 
 The scheduled cleanup retains observations for 90 days; each credential has at most three stored versions. Expired matching baselines lose their component data while group counters and member history remain. Per-credential rate limiting does not prevent a client from obtaining new credentials; this feature is not an anti-bot system. Identical managed devices and browser spoofing can still collide; private modes that randomize/suppress enough features remain separate.
 

@@ -1,11 +1,12 @@
 <script setup>
 import { ref, watch, computed } from 'vue'
-import { API_BASE, BABY_DEVICE_ID } from '../utils/helpers'
+import { MoonStar, Clock3 } from '@lucide/vue'
+import { API_BASE, BABY_DEVICE_ID, formatBeijing, getDeviceName, getDeviceColor } from '../utils/helpers'
 import { authState, authHeaders } from '../composables/useAuth'
 const phone=ref('phone'),computers=ref(['desktop','notebook']),days=ref([]),loading=ref(false),error=ref('')
 const token=authState().authToken
 import { request, pageCache } from '../composables/requests'
-const selected=ref(null)
+const selected=ref(null), updatedAt=ref(null)
 let generation=0
 const cache=pageCache()
 watch(token, () => {
@@ -26,13 +27,13 @@ async function load(){
     if(!response.ok)throw new Error('睡眠统计暂时不可用')
     return response.json()
   },86400000)
-  if(current===generation){days.value=data.days;selected.value=null}
- }catch(e){if(current===generation)error.value=e.message}finally{if(current===generation)loading.value=false}
+  if(current===generation){days.value=data.days;selected.value=null;updatedAt.value=data.updatedAt}
+ }catch(e){if(current===generation)error.value='睡眠趋势暂时无法显示'}finally{if(current===generation)loading.value=false}
 }
 watch(()=>[phone.value,computers.value.join(','),token.value],load,{immediate:true})
 
 const H = 3600000
-const series = [{key:'bed', label:'入睡', color:'#b49aff'}, {key:'wake', label:'起床', color:'#59daca'}]
+const series = [{key:'bed', label:'入睡', color:'var(--bed)'}, {key:'wake', label:'起床', color:'var(--wake)'}]
 const clock = t => new Date(t+8*H).toISOString().slice(11,16)
 const date = day => day.slice(5).replace('-', '/')
 function duration(ms) {
@@ -105,33 +106,43 @@ function describe(p){
 </script>
 
 <template>
-<section class="sleep-panel" aria-label="睡眠趋势">
-  <header>
-    <h3>睡眠趋势 <small>近 30 天 · 北京时间</small></h3>
-    <div class="filters">
-      <select v-model="phone" aria-label="睡眠推算手机">
-        <option value="phone">手机</option>
-        <option v-if="token" :value="BABY_DEVICE_ID">宝宝手机</option>
-      </select>
-      <label v-for="device in ['desktop','notebook']" :key="device">
-        <input type="checkbox" :value="device" v-model="computers" /> {{device==='desktop'?'台式电脑':'笔记本'}}
-      </label>
-    </div>
+<section class="sleep-panel section" id="sleep" aria-labelledby="sleep-heading">
+  <header class="space section-heading">
+    <h2 id="sleep-heading" class="title"><MoonStar />睡眠趋势</h2>
+    <span class="description">近 30 天 · 北京时间</span>
   </header>
-  <p v-if="loading" role="status">加载中…</p>
-  <p v-else-if="error" role="alert">{{error}}</p>
-  <p v-else-if="!nights.length">暂无睡眠记录</p>
-  <template v-else>
-    <div class="summary">
-      <div>平均睡眠 <strong>约 {{average}}</strong></div>
-      <div class="legend">
-        <span v-for="s in series" :key="s.key"><i :style="{background:s.color}"></i>{{s.label}}</span>
+  <div class="panel">
+    <div class="toolbar space wrap">
+      <div class="filters inline wrap">
+        <select v-if="token" v-model="phone" aria-label="睡眠推算手机">
+          <option value="phone">手机</option>
+          <option :value="BABY_DEVICE_ID">宝宝手机</option>
+        </select>
+        <span v-else class="device-key" :style="{'--device':getDeviceColor('phone')}">手机</span>
+        <label v-for="device in ['desktop','notebook']" :key="device" class="inline">
+          <input type="checkbox" :value="device" v-model="computers" :style="{accentColor:getDeviceColor(device)}" />
+          {{getDeviceName(device)}}
+        </label>
       </div>
+      <time v-if="updatedAt && !loading && !error" class="description inline"><Clock3 />{{formatBeijing(updatedAt).slice(5,16)}} 更新</time>
     </div>
-    <div class="plot" role="slider" tabindex="0" aria-label="查看每日睡眠" aria-valuemin="1"
+    <p v-if="loading" class="state loading" role="status">正在读取睡眠记录…</p>
+    <p v-else-if="error" class="state" role="alert">{{error}} <button class="text-action" @click="load">重试</button></p>
+    <p v-else-if="!nights.length" class="state">暂无睡眠记录</p>
+    <template v-else>
+      <div class="summary space wrap">
+        <div class="avg">
+          <span>平均睡眠</span><strong>约 {{average}}</strong><span class="count">共 {{nights.length}} 晚</span>
+        </div>
+        <div class="legend inline">
+          <span v-for="s in series" :key="s.key" class="inline"><i :style="{background:s.color}"></i>{{s.label}}</span>
+        </div>
+      </div>
+      <div class="plot" role="slider" tabindex="0" aria-label="查看每日睡眠" aria-valuemin="1"
       :aria-valuemax="days.length" :aria-valuenow="(active?.i??days.length-1)+1"
       :aria-valuetext="describe(active??points.at(-1))"
       @pointermove="focusDay" @pointerdown="focusDay" @pointerleave="e=>{if(e.pointerType==='mouse')selected=null}"
+      @keydown.down.prevent="move(-1)" @keydown.up.prevent="move(1)"
       @keydown.left.prevent="move(-1)" @keydown.right.prevent="move(1)"
       @keydown.home.prevent="selected=0" @keydown.end.prevent="selected=days.length-1"
       @keydown.esc="selected=null" @blur="selected=null">
@@ -171,52 +182,64 @@ function describe(p){
         </div>
       </template>
     </div>
-  </template>
+    </template>
+  </div>
 </section>
 </template>
 
 <style scoped>
-.sleep-panel{margin:28px 0;padding:20px 22px 18px;border:3px solid #cbd5e1;box-shadow:6px 6px #60a5fa;background:linear-gradient(155deg,#1e1d2c,#16171e 65%);font-variant-numeric:tabular-nums}
-header,.summary,.filters,.legend,label,.legend span{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-header,.summary{justify-content:space-between}
-header{border-bottom:1px solid #3b3c4e;padding-bottom:14px}
-h3{font-size:17px;font-weight:bold}
-small,.filters,.summary,p{font-size:12px;color:#b6c1d4;font-weight:400}
-small{margin-left:6px}
-select{padding:4px 8px;background:#181923;border:1px solid #545567;color:#eee}
-label,.legend span{gap:6px}
-label,select{cursor:pointer}
-input{accent-color:#ad97ff}
-.summary,p{margin-top:16px}
-strong{color:#f4f3ff;font-size:18px;margin-left:5px}
-.legend i{width:15px;height:3px;border-radius:3px}
-.plot{position:relative;height:254px;margin:28px 18px 36px 48px;touch-action:pan-y;cursor:crosshair;font-size:11px;color:#adb8cd}
-.plot:focus:not(:focus-visible){outline:none}
-.plot>*{pointer-events:none}
-.gridline,.plot svg,.guide{position:absolute;inset:0}
-.gridline{bottom:auto;border-top:1px dashed #94a3b830}
-.midnight{border-top:1px solid #b8b2eb55}
-.gridline span,.date,.point{position:absolute;transform:translate(-50%,-50%)}
-.gridline span{left:-27px}
-.date{top:calc(100% + 23px)}
-.plot svg{overflow:visible;width:100%;height:100%}
-path,line{vector-effect:non-scaling-stroke}
-.point{width:5px;height:5px;border-radius:50%}
-.highlight{width:9px;height:9px;box-shadow:0 0 0 3px #191a24;z-index:1}
-.guide{width:1px;background:#cbd5e17a}
-.tip{position:absolute;z-index:2;width:156px;padding:11px 13px;background:#10121bf5;border:1px solid #545567;border-radius:7px;color:#f5f5ff;box-shadow:0 6px 20px #0006;font-size:12px}
-.tip div{display:flex;justify-content:space-between;margin-top:5px}
-.tip span{color:#bcc5d9}
-@media(max-width:580px){
-  .sleep-panel{padding:14px 10px}
-  .plot{margin-left:41px;height:230px;font-size:10px}
-  .date:nth-of-type(even){display:none}
-  .summary,.filters,.legend{gap:8px}
-  strong{font-size:15px}
-  .point:not(.highlight){width:4px;height:4px}
+.panel {background-image:linear-gradient(145deg,var(--tint),transparent 45%);font-variant-numeric:tabular-nums}
+.toolbar {padding-bottom:16px;border-bottom:1px solid var(--line)}
+.state.loading {min-height:336px}
+.filters,.summary {font-size:13px;color:var(--soft)}
+.filters {gap:18px}
+label {cursor:pointer;padding-block:5px}
+time svg.lucide {width:14px;height:14px}
+.summary {margin-top:19px}
+.avg {display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+strong {color:var(--text);font-size:22px}
+.count {color:var(--muted);font-size:12px}
+.legend {gap:17px}
+.legend i {width:15px;height:4px;border-radius:4px}
+.plot {position:relative;height:252px;margin:35px 20px 29px 48px;touch-action:pan-y;cursor:crosshair;font-size:12px;color:var(--muted)}
+.plot:focus:not(:focus-visible) {outline:none}
+.plot>* {pointer-events:none}
+.gridline,.plot svg,.guide {position:absolute;inset:0}
+.gridline {bottom:auto;border-top:1px dashed var(--edge)}
+.midnight {border-top:1px solid color-mix(in srgb,var(--accent) 26%,transparent)}
+.gridline span,.date,.point {position:absolute;transform:translate(-50%,-50%)}
+.gridline span {left:-29px}
+.date {top:calc(100% + 23px)}
+.plot svg {overflow:visible;width:100%;height:100%}
+path,line {vector-effect:non-scaling-stroke}
+.point {width:6px;height:6px;border-radius:50%;box-shadow:0 0 0 1.5px var(--surface)}
+.highlight {width:10px;height:10px;box-shadow:0 0 0 3px var(--surface);z-index:1}
+.guide {width:1px;background:var(--muted);opacity:.7}
+.tip {position:absolute;z-index:2;width:156px;padding:11px 13px;background:var(--surface);border:1px solid var(--edge);
+  border-radius:12px;color:var(--text);box-shadow:var(--lift);font-size:13px}
+.tip div {display:flex;justify-content:space-between;margin-top:5px}
+.tip span {color:var(--muted)}
+@media(max-width:650px){
+  .plot {margin-left:40px;height:215px;font-size:11px;margin-right:16px}
+  .gridline span {left:-25px}
+  .date:nth-of-type(even) {display:none}
+  .summary,.filters,.legend {gap:10px;font-size:12px}
+  .toolbar {gap:9px;padding-bottom:13px}
+  .filters {gap:13px}
+  .summary {margin-top:14px}
+  .avg {gap:6px}
+  strong {font-size:17px}
+  .point:not(.highlight) {width:4px;height:4px;box-shadow:none}
+  .legend i {width:10px}
 }
-@media(prefers-reduced-motion:no-preference){
-  .plot svg{animation:appear .45s ease-out}
-  @keyframes appear{from{opacity:0}}
+@media(max-width:460px) {
+  .count {display:none}
+  .filters,label {gap:7px}
+  .filters select {font-size:12px;padding:6px}
+  .filters input {width:14px;height:14px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .plot svg {animation:reveal .45s ease-out}
+  @keyframes reveal {from{opacity:0}}
 }
 </style>

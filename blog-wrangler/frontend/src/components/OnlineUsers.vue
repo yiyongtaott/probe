@@ -1,55 +1,62 @@
 <script setup>
-import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
+import { computed } from 'vue'
+import { UsersRound, RefreshCw, UserRoundPen } from '@lucide/vue'
 import { useHeartbeat } from '../composables/useHeartbeat'
-import VisitorAvatar from './VisitorAvatar.vue'
-const hb=useHeartbeat()
-const {onlineCount,onlineUserList,sessionId,visitorStats,userName,profileError}=hb
-const now=ref(Date.now())
-let timer
-onMounted(()=>timer=setInterval(()=>{now.value=Date.now()},1000))
-onBeforeUnmount(()=>clearInterval(timer))
-const clock=ms=>{const s=Math.max(0,Math.floor((ms||0)/1000));return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,'0')).join(':')}
-const states={foreground:'前台',background:'后台',unknown:'状态未知'}
-const labels={fg:'累计前台观察',bg:'累计后台观察',visitFg:'本次前台观察',visitBg:'本次后台观察'}
-const recent=computed(()=>visitorStats.value.recentVisitors.map(v=>{
- const live=onlineUserList.value.find(u=>u.id===v.hash||u.members?.some(m=>m.id===v.hash)||(v.groupId&&u.groupId===v.groupId))
- return {...v,...live,elapsed:live&&live.state!=='unknown'?0:now.value-v.lastSeen}
-}))
+import VisitorRow from './VisitorRow.vue'
+defineEmits(['settings'])
+const {
+  onlineCount,onlineUserList,visitorStats,isOnline,statsLoading,statsError,fetchVisitorStats,
+} = useHeartbeat()
+// A currently connected visitor already has a live row, including all four counters.
+const recent = computed(() => visitorStats.value.recentVisitors.filter(v =>
+  !onlineUserList.value.some(u=>u.id===v.hash || u.members?.some(m=>m.id===v.hash) || (v.groupId && u.groupId===v.groupId))
+))
 </script>
-<template>
-<section class="terminal-card rounded-2xl p-6 mb-8">
- <div class="flex flex-wrap gap-4 mb-5 text-sm"><span>累计访客 {{visitorStats.totalVisitors??"—"}}</span><span>今日访客 {{visitorStats.todayVisitors??"—"}}</span><span>在线访客 {{onlineCount}}</span></div>
- <details class="mb-5 text-sm">
-  <summary class="cursor-pointer text-cyan-300">我的昵称与头像</summary>
-  <div class="flex flex-wrap gap-2 mt-3 items-center">
-   <input v-model="userName" maxlength="40" aria-label="昵称" class="bg-slate-900 border border-slate-600 rounded px-2 py-1" />
-   <button @click="hb.saveUserName()" class="px-3 py-1 border rounded">保存昵称</button>
-   <label class="px-3 py-1 border rounded cursor-pointer">上传头像<input class="hidden" type="file" accept="image/png,image/jpeg,image/webp" @change="hb.uploadAvatar($event.target.files[0]);$event.target.value=''" /></label>
-  </div>
-  <div class="flex flex-wrap gap-2 mt-3"><button v-for="(icon,i) in ['🌙','🌸','🦊','🐱','🌊','⭐','🍀','🪐']" :key="i" @click="hb.selectPreset(i)" :aria-label="'选择头像 '+(i+1)" class="text-2xl p-2 rounded-full border border-slate-600 hover:bg-slate-700">{{icon}}</button></div>
-  <p class="text-xs text-slate-400 mt-2">支持 JPEG、PNG、WebP，最大 5 MB，上传时裁剪为正方形。</p>
- </details>
- <p v-if="profileError" role="alert" class="text-rose-400 text-xs mb-3">{{profileError}}</p>
- <h3 class="text-sm font-bold mb-2">在线访客</h3>
- <p v-if="!onlineUserList.length" class="text-xs text-slate-500">{{hb.isOnline.value?'暂无在线访客':'状态未知'}}</p>
- <div v-for="v in onlineUserList" :key="v.id" class="visitor-row">
-  <VisitorAvatar :id="v.id" :version="v.avatarVersion" :preset="v.preset" />
-  <div class="flex-1 min-w-0"><div class="truncate">{{v.userName}} <small v-if="v.isSelf || v.id===sessionId" class="text-cyan-400">本机</small></div><div v-if="v.ip" class="text-xs text-slate-500">{{v.ip}}<div v-if="v.ip.includes(':')">{{v.ipv4 ? "最近 IPv4 "+v.ipv4 : "IPv4 未获取"}}</div></div></div>
-  <div class="text-right text-xs"><div :class="v.state==='foreground'?'text-green-400':'text-slate-400'">{{states[v.state]}}</div><div class="times"><span v-for="(label,key) in labels" :key="key">{{label}} {{v.times ? clock(v.times[key]) : '—'}}</span></div></div>
- </div>
- <h3 class="text-sm font-bold mt-6 mb-2">最近活跃访客 · 24 小时 <button class="text-xs text-cyan-400 ml-2" @click="hb.fetchVisitorStats()">刷新</button></h3>
- <div v-for="v in recent" :key="v.hash" class="visitor-row">
-  <VisitorAvatar :id="v.hash" :version="v.avatarVersion" :preset="v.preset" />
-  <div class="flex-1 min-w-0"><div class="truncate">{{v.userName}}</div><div v-if="v.ip" class="text-xs text-slate-500">{{v.ip}}<div v-if="v.ip.includes(':')">{{v.ipv4 ? "最近 IPv4 "+v.ipv4 : "IPv4 未获取"}}</div></div></div>
-  <div class="text-right text-xs"><div class="times"><span v-for="(label,key) in labels" :key="key">{{label}} {{v.times ? clock(v.times[key]) : '—'}}</span></div><div class="text-slate-500">{{clock(v.elapsed)}}前</div></div>
- </div>
 
-</section>
+<template>
+  <section aria-labelledby="visitors-heading">
+    <div class="space section-heading">
+      <h2 class="title" id="visitors-heading"><UsersRound />访客</h2>
+      <button class="text-action" @click="$emit('settings','profile')"><UserRoundPen />我的昵称与头像</button>
+    </div>
+    <div class="panel visitor-panel">
+      <div class="metrics">
+        <div><span>在线访客</span><strong>{{onlineCount}}</strong></div>
+        <div><span>今日访客</span><strong>{{visitorStats.todayVisitors ?? '—'}}</strong></div>
+        <div><span>累计访客</span><strong>{{visitorStats.totalVisitors ?? '—'}}</strong></div>
+      </div>
+      <div class="people scrollable">
+        <p v-if="!onlineUserList.length" class="state">{{isOnline ? '暂无在线访客' : '在线状态未知'}}</p>
+        <VisitorRow v-for="v in onlineUserList" :key="v.id" :visitor="v" live />
+        <div class="space recent-heading">
+          <h3>最近活跃访客 <span class="description">24 小时</span></h3>
+          <button class="icon-btn quiet small" aria-label="刷新最近活跃访客" :disabled="statsLoading" @click="fetchVisitorStats()">
+            <RefreshCw :class="{spinning:statsLoading}"/>
+          </button>
+        </div>
+        <p v-if="statsError" role="alert" class="state">最近访客暂时无法显示</p>
+        <p v-else-if="!recent.length && statsLoading" class="state loading">加载中…</p>
+        <p v-else-if="!recent.length" class="state">暂无其他访客</p>
+        <VisitorRow v-for="v in recent" :key="v.hash" :visitor="v" />
+      </div>
+    </div>
+  </section>
 </template>
-<style scoped>.visitor-row{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #334155;font-size:14px}
-.visitor-row{overflow-wrap:anywhere}
-.times{display:grid;grid-template-columns:repeat(2,max-content);gap:4px 12px;justify-content:flex-end;flex-wrap:wrap;font-variant-numeric:tabular-nums}
-.times span{white-space:nowrap}
-@media(max-width:400px){.times{grid-template-columns:1fr}}
-@media(max-width:640px){.visitor-row{flex-wrap:wrap}.visitor-row>.text-right{width:100%}}
+
+<style scoped>
+section {min-width:0;display:flex;flex-direction:column}
+.section-heading {min-height:36px}
+.visitor-panel {flex:auto;padding-bottom:10px;min-height:0}
+.metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px;padding-bottom:19px;border-bottom:1px solid var(--line)}
+.metrics div {display:flex;flex-direction:column;gap:2px;align-items:center}
+.metrics div+div {border-left:1px solid var(--edge)}
+.metrics span {color:var(--muted);font-size:12px}
+.metrics strong {font-size:26px;line-height:1.35;letter-spacing:-.045em}
+.metrics div:first-child strong {color:var(--green)}
+.people {max-height:395px;padding-right:9px;margin-right:-10px}
+.recent-heading {border-top:1px solid var(--line);padding-top:10px;margin-top:3px}
+.recent-heading h3 {font-size:14px}
+.recent-heading span {font-size:12px;margin-left:4px}
+.state {min-height:85px}
+@media(max-width:760px){.section-heading{min-height:32px}.metrics strong{font-size:23px}.people{max-height:435px}}
 </style>

@@ -1,5 +1,5 @@
 import { request, pageCache } from './requests'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { API_BASE, fmtHistoryDuration, BABY_DEVICE_ID, DEFAULT_PUBLIC_DEVICES } from '../utils/helpers'
 import { authHeaders } from './useAuth'
 
@@ -30,6 +30,17 @@ const historyError = ref('')
 const filters = computed(() => [[...historyDevices.value].sort().join(','), historyRange.value, historyPageSize.value].join('|'))
 const changed = computed(() => !!applied.value && filters.value !== applied.value)
 let generation = 0
+
+// A slow response for a previous filter must not replace the newly selected page.
+watch(filters, () => {
+  ++generation
+  historyLoading.value = false
+  historyError.value = ''
+  historyRows.value = []
+  historyNextCursor.value = null
+  historyCursorStack.value = []
+  historyPage.value = 1
+}, {flush:'sync'})
 
 export function useHistory() {
   function clearHistory() {
@@ -82,7 +93,7 @@ export function useHistory() {
   }
 
   return {
-    historyPanelOpen, changed, clearHistory, historyError,
+    historyPanelOpen, changed, clearHistory, historyError, filters,
     historyDevices,
     historyRange,
     historyRows,

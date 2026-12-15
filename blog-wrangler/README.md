@@ -9,7 +9,9 @@ Cloudflare Worker API and Vue 3 dashboard for cross-device activity monitoring, 
 | `worker.js` | Re-exports the Worker implementation. |
 | `src/worker-core.js` | API handlers, route dispatch, D1 access, session merging, and scheduled cleanup. |
 | `src/statistics.js` | Daily settlement, historical corrections, backfill and chart queries. |
-| `frontend/src/` | Vue components and composables. |
+| `frontend/src/` | Vue components and composables for the [dashboard](docs/DASHBOARD.md#presentation). |
+| `frontend/art/` | Reproducible pixel landscapes and device sprites. |
+| `frontend/tests/` | Static asset limits and browser tests. |
 | `frontend/dist/` | Generated dashboard assets served by the `ASSETS` binding. |
 | `frontend/public/` | Static assets, including robots.txt and sitemap.xml. |
 | `migrations/` | D1 schema migrations. |

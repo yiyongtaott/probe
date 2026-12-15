@@ -1,6 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { gamePage } from '../src/game-page.js'
+import { readFileSync } from 'node:fs'
+
+test('game routes keep main dashboard APIs ahead of SPA fallback', () => {
+  const config = JSON.parse(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'))
+  const routes = config.assets.run_worker_first
+  for (const path of ['/api/*', '/map-light', '/map-dark']) {
+    assert.ok(routes === true || routes.includes(path), path)
+  }
+})
 
 test('both themes reuse one anonymous, script-safe public snapshot', async t => {
   const stored = new Map()

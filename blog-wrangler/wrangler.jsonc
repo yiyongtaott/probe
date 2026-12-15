@@ -9,7 +9,7 @@
   "assets": {
     "directory": "./frontend/dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/map-light", "/map-dark"],
+    "run_worker_first": ["/api/*", "/map-light", "/map-dark", "/robots.txt", "/sitemap.xml"],
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "single-page-application"
   },

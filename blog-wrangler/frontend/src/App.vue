@@ -2,6 +2,7 @@
 import { onMounted, onBeforeUnmount, ref, nextTick } from 'vue'
 import { ArrowUp, ArrowUpRight, Eye } from '@lucide/vue'
 import DesktopDecor from './components/DesktopDecor.vue'
+import MusicPlayer from './components/MusicPlayer.vue'
 import StatusHeader from './components/StatusHeader.vue'
 import Panorama from './components/Panorama.vue'
 import DeviceCards from './components/DeviceCards.vue'
@@ -102,6 +103,7 @@ onBeforeUnmount(() => {
       <a v-if="!gameMap" href="/wallpapers/credits.txt" class="credits">Kiki · Tyson Tan · CC BY-SA 4.0</a>
       <a class="inline" href="#overview">回到顶部 <ArrowUp /></a>
     </footer>
+    <MusicPlayer v-if="!gameMap" />
     <SettingsDialog v-if="!gameMap" ref="settings" />
   </div>
 </template>
@@ -118,10 +120,10 @@ footer {flex-wrap:wrap}
 .skip {position:fixed;z-index:100;top:-100px;left:16px;padding:10px 16px;background:var(--surface);border-radius:9px}
 .skip:focus {top:12px}
 .community {display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);gap:var(--gap)}
-footer {padding-block:24px 38px;color:var(--muted);font-size:13px}
+footer {padding-block:24px 130px;color:var(--muted);font-size:13px}
 footer a {padding-block:6px}
 footer a:hover {color:var(--accent)}
 footer svg.lucide {width:15px;height:15px}
 @media(max-width:980px){.community{grid-template-columns:100%}}
-@media(max-width:760px){footer {padding-bottom:calc(24px + env(safe-area-inset-bottom))}}
+@media(max-width:760px){footer {padding-bottom:calc(130px + env(safe-area-inset-bottom))}}
 </style>

@@ -56,6 +56,14 @@ npx wrangler deploy --dry-run
 npx wrangler d1 info flandre-db
 ```
 
+## Bottom music player
+
+The main dashboard includes `frontend/src/components/MusicPlayer.vue`, a Sakura-inspired glass music dock with a rotating record, playlist, playback controls, seek bar and volume. It follows the light/dark theme and supports a compact mobile layout and reduced motion. Game-map pages omit the player.
+
+Audio URLs are declared in the component. The starter tracks are "Dreams Become Real" and "Easy Lemon" by Kevin MacLeod, served directly by [Incompetech](https://incompetech.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the playlist displays attribution. Design reference: [Sakura blog theme](https://github.com/mashirozx/Sakura). This component uses original CSS and existing Lucide icons.
+
+The player does not request audio until a playback action, and never proxies or stores music in the Worker, D1, KV, R2, or the static asset deployment. Only its small UI code is bundled with the frontend. Volume is stored locally in the browser; audio is not cached by application code. Replace the track list with authorized HTTPS audio links as needed. Prefer origins supporting byte-range requests, and verify browser playback and hotlink restrictions. Source failures show a retry/switch-track message rather than triggering a backend fallback.
+
 ## Configuration and deployment
 
 The checked-in configuration names the Worker `blog`, uses compatibility date `2026-06-15` with `nodejs_compat`, and runs four jobs listed in [Daily statistics](docs/DAILY-STATISTICS.md). Bindings are `DB` (D1 database `flandre-db`), `AI` (Workers AI), `ASSETS`, and `CHAT_KV`/`DEVICE_KV` (both configured for the same KV namespace). Read actual identifiers from `wrangler.jsonc`.

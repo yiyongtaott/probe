@@ -63,12 +63,30 @@ const daily = {latest:{start_ms:midnight-17*hour,end_ms:midnight+7*hour,
 let failedSend = true
 let loggedIn = false
 let failure = ''
+const mediaRequests = []
+let mediaFailure = false
+// A deterministic silent WAV exercises actual browser media playback offline.
+const wav = Buffer.alloc(44 + 8000 * 2 * 30)
+wav.write('RIFF',0); wav.writeUInt32LE(wav.length-8,4); wav.write('WAVEfmt ',8)
+wav.writeUInt32LE(16,16); wav.writeUInt16LE(1,20); wav.writeUInt16LE(1,22)
+wav.writeUInt32LE(8000,24); wav.writeUInt32LE(16000,28)
+wav.writeUInt16LE(2,32); wav.writeUInt16LE(16,34)
+wav.write('data',36); wav.writeUInt32LE(wav.length-44,40)
 const count = endpoint => requests.filter(p => p===endpoint).length
 
 async function mock(route) {
   const req = route.request()
   const url = new URL(req.url())
   const p = url.pathname
+  if (url.origin === 'https://incompetech.com' && p.endsWith('.mp3')) {
+    mediaRequests.push(p)
+    if (mediaFailure) return route.abort()
+    const range = req.headers().range?.match(/bytes=(\d+)-(\d*)/)
+    const start = range ? Number(range[1]) : 0
+    const end = range?.[2] ? Number(range[2]) : wav.length-1
+    return route.fulfill({status:range ? 206 : 200,contentType:'audio/wav',body:wav.subarray(start,end+1),
+      headers:{'accept-ranges':'bytes', ...(range ? {'content-range':`bytes ${start}-${end}/${wav.length}`} : {})}})
+  }
   if (url.origin !== origin) {
     issues.push('Off-site request '+url.origin)
     return route.abort()
@@ -186,6 +204,40 @@ try {
   }
   const close = () => page.locator('dialog[open] [aria-label="关闭"]').click()
   await page.goto(origin)
+  const dock = page.locator('.music-dock')
+  await dock.waitFor()
+  assert.equal(await dock.locator('audio').getAttribute('src'),null)
+  assert.deepEqual(mediaRequests,[], 'Music must not load before user interaction')
+  await dock.getByRole('button',{name:'播放音乐',exact:true}).click()
+  await page.waitForFunction(()=>!!document.querySelector('.music-dock.playing'))
+  assert.equal(await dock.locator('audio').evaluate(el=>el.paused),false)
+  await dock.getByRole('button',{name:'暂停音乐',exact:true}).click()
+  await page.waitForFunction(()=>document.querySelector('.music-dock audio').paused)
+  await dock.getByRole('button',{name:'歌单',exact:true}).click()
+  await dock.getByRole('button',{name:/Easy Lemon/}).click()
+  await page.waitForFunction(()=>!!document.querySelector('.music-dock.playing'))
+  assert.match(mediaRequests.at(-1),/Easy%20Lemon/)
+  await page.waitForFunction(()=>!document.querySelector('.music-dock input[aria-label="播放进度"]').disabled)
+  await dock.getByLabel('播放进度').evaluate(el=>{el.value='10';el.dispatchEvent(new Event('input',{bubbles:true}))})
+  await page.waitForFunction(()=>document.querySelector('.music-dock audio').currentTime>=9)
+  assert.ok(await dock.locator('audio').evaluate(el=>el.currentTime)>=9)
+  await dock.getByLabel('音量',{exact:true}).evaluate(el=>{el.value='.25';el.dispatchEvent(new Event('input',{bubbles:true}))})
+  assert.equal(await dock.locator('audio').evaluate(el=>el.volume),.25)
+  assert.equal(await page.evaluate(()=>localStorage.getItem('probe-music-volume')),'0.25')
+  await dock.getByRole('button',{name:'暂停音乐',exact:true}).click()
+  mediaFailure = true
+  await dock.getByRole('button',{name:'上一首',exact:true}).click()
+  await dock.getByRole('status').waitFor()
+  assert.match(await dock.getByRole('status').innerText(),/音源暂时不可用/)
+  mediaFailure = false
+  await dock.getByRole('button',{name:'下一首',exact:true}).click()
+  await page.waitForFunction(()=>!!document.querySelector('.music-dock.playing'))
+  await dock.getByRole('button',{name:'暂停音乐',exact:true}).click()
+  await dock.getByRole('button',{name:'歌单',exact:true}).click()
+  await dock.getByRole('button',{name:'收起音乐播放器',exact:true}).last().click()
+  assert.match(await dock.getAttribute('class'),/folded/)
+  await dock.getByRole('button',{name:'展开音乐播放器',exact:true}).click()
+  await page.screenshot({path:path('../../.wrangler/music-desktop.png')})
   await page.locator('.donut').waitFor()
   await page.locator('.visitor-row').first().waitFor()
   await page.locator('.history-table tbody tr').first().waitFor()
@@ -282,7 +334,7 @@ try {
   await page.locator('.daily-bar').first().click()
   assert.equal(await page.locator('.daily-detail p').count(),3)
   await show('sleep')
-  const plot = page.getByRole('slider')
+  const plot = page.locator('#sleep').getByRole('slider')
   await plot.tap()
   await page.locator('.plot .tip').waitFor()
   await plot.press('Home')

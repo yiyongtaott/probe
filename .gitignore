@@ -36,3 +36,11 @@ build/
 
 ### Mac OS ###
 .DS_Store
+
+### Local reference checkout ###
+reference-world-execute-web/
+
+### Local notes and credentials ###
+要求/KEY.txt
+要求/mail.txt
+要求/prompt.txt

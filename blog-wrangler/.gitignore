@@ -4,3 +4,6 @@ frontend/dist/
 
 # Windows 保留设备名文件（误创建，无法正常删除）
 nul
+
+# Local Wrangler/Miniflare state, caches and scratch artifacts
+.wrangler/

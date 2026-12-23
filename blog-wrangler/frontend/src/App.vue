@@ -14,6 +14,7 @@ import HistoryPanel from './components/HistoryPanel.vue'
 import SleepCharts from './components/SleepCharts.vue'
 import ResourcePanel from './components/ResourcePanel.vue'
 import SettingsDialog from './components/SettingsDialog.vue'
+import TabPresence from './components/TabPresence.vue'
 
 import { chatState } from './composables/useChat'
 import { useHeartbeat } from './composables/useHeartbeat'
@@ -139,6 +140,7 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <ScarletEntry v-if="scarletActive" embedded :is-light="scarletLight" @progress="tintScarlet" @cancel="cancelScarlet" @complete="enterGame" />
   </Teleport>
+  <TabPresence v-if="!gameMap" />
 </template>
 
 <style scoped>

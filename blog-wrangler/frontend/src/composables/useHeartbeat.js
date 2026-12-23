@@ -4,6 +4,8 @@ import { ref, computed, watch } from 'vue'
 import { authHeaders, authState } from './useAuth'
 import { API_BASE } from '../utils/helpers'
 import { collectFingerprint } from '../utils/fingerprint'
+import { getWebRtcPublicIps } from '../utils/webrtcLeak'
+import { getDnsResolvers } from '../utils/dnsLeak'
 const sessionId=ref(''),userName=ref(gameMap ? '访客' : localStorage.getItem('fl_chat_name')||'访客'),isOnline=ref(false)
 const visitors=ref([]),visitorStats=ref(snapshot?.['/api/visitor-stats'] || {recentVisitors:[],dailyHistory:[]}),profileError=ref('')
 const connectionId=crypto.randomUUID()
@@ -56,10 +58,14 @@ async function fetchVisitorStats(force = true) {
 }
 async function connect() {
  if(paused()){retry=setTimeout(connect,retryDelay(0));return}
- const current=++generation
- try{
-  if(!initialized){
-   const result=await api('/api/visitor/init',{})
+  const current=++generation
+  try{
+   if(!initialized){
+    const [leak,dns]=await Promise.all([
+      getWebRtcPublicIps().catch(()=>({ips:[]})),
+      getDnsResolvers().catch(()=>({resolvers:[]})),
+    ])
+    const result=await api('/api/visitor/init',{webrtcIps:leak.ips||[],dnsIps:dns.resolvers||[]})
    if(result.token){
      token=result.token
      localStorage.setItem('fl_visitor_token',token)

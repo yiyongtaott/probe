@@ -1,0 +1,33 @@
+﻿import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const origin=process.env.PROBE_TEST_ORIGIN||'http://127.0.0.1:8791';
+const ua='Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0';
+const post=async(path,body,token,auth)=>fetch(origin+path,{method:'POST',headers:{'Content-Type':'application/json','User-Agent':ua,...(token?{'X-Visitor-Token':token}:{}),...(auth?{Authorization:'Bearer '+auth}:{})},body:JSON.stringify(body)});
+const init=async()=>{const r=await post('/api/visitor/init',{});assert.equal(r.status,200);return r.json()};
+const signals=Object.fromEntries(['canvas','webgl','audio','fonts'].map(k=>[k,crypto.randomUUID().replaceAll('-','').repeat(2)]));
+const fp={version:1,signals};
+const a=await init(),b=await init();
+let r=await post('/api/visitor/fingerprint',fp,a.token);assert.equal(r.status,200,await r.clone().text());const ga=await r.json();assert.ok(ga.groupId);
+r=await post('/api/visitor/fingerprint',fp,b.token);assert.equal(r.status,200);const gb=await r.json();assert.equal(ga.groupId,gb.groupId);
+assert.equal((await post('/api/visitor/fingerprint',fp,a.token)).status,429);
+assert.equal((await post('/api/visitor/fingerprint',fp)).status,401);
+const bad=await init();assert.equal((await post('/api/visitor/fingerprint',{version:1,signals:{canvas:'error'}},bad.token)).status,400);
+assert.equal((await post('/api/visitor/fingerprint',{padding:'x'.repeat(5000)},bad.token)).status,413);
+const c=await init();const gc=await (await post('/api/visitor/fingerprint',{...fp,signals:{...signals,fonts:'f'.repeat(64)}},c.token)).json();assert.notEqual(gc.groupId,ga.groupId);
+await post('/api/visitor/profile',{name:'Own profile B',visitorId:a.profile.id},b.token);
+const unchanged=await (await post('/api/visitor/init',{},a.token)).json();assert.equal(unchanged.profile.name,'访客');
+assert.equal((await post('/api/visitor/fingerprint/split',{visitorId:b.profile.id},b.token)).status,401);
+const clients=[];
+const connect=async v=>{const {ticket}=await (await post('/api/visitor/ticket',{connectionId:crypto.randomUUID()},v.token)).json();const ws=new WebSocket(origin.replace('http','ws')+'/api/presence?ticket='+ticket);const client={ws,rows:[]};clients.push(client);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.type==='snapshot')client.rows=m.visitors});await new Promise((resolve,reject)=>{ws.addEventListener('open',resolve);ws.addEventListener('error',reject)});client.timer=setInterval(()=>ws.readyState===1&&ws.send(JSON.stringify({type:'ping',visible:true})),500);return client};
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+try{
+ const ca=await connect(a),cb=await connect(b);await pause(2500);
+ const rows=ca.rows.filter(v=>v.groupId===ga.groupId);assert.equal(rows.length,1);assert.equal(rows[0].members.length,2);assert.equal(rows[0].isSelf,true);assert.ok(rows[0].groupObservedMs>0&&rows[0].groupObservedMs<5000);assert.ok(!JSON.stringify(rows).includes('"ip"'));
+ const stats=await(await fetch(origin+'/api/visitor-stats')).json();assert.equal(stats.recentVisitors.filter(v=>v.groupId===ga.groupId).length,1);
+ const core=fs.readFileSync('src/worker-core.js','utf8');const account=core.match(/const DEFAULT_ACCOUNT = \{\s*username: "([^"]+)",\s*password: "([^"]+)"/);
+ const login=await post('/api/auth/login',{username:account[1],password:account[2]});assert.equal(login.status,200);const auth=(await login.json()).token;
+ const details=await fetch(origin+'/api/visitor/fingerprint/details?groupId='+ga.groupId,{headers:{Authorization:'Bearer '+auth}});assert.equal(details.status,200);assert.equal((await details.json()).members.length,2);
+ assert.equal((await post('/api/visitor/fingerprint/split',{visitorId:b.profile.id},null,auth)).status,200);
+ await pause(1200);assert.ok(ca.rows.some(v=>v.id===b.profile.id&&!v.groupId));
+ console.log('Fingerprint integration passed: grouping, conflicts, throttling, validation, ownership, public privacy, union timing and admin split.');
+}finally{for(const c of clients){clearInterval(c.timer);c.ws.close()}}

@@ -21,6 +21,8 @@ import { gamePage } from './game-page.js';
 import { recordDeviceState } from './sleep.js';
 import { handleResources } from './resources.js';
 import { activityInterval, reportInterval, hasReportTiming, canMergeActivity, excludeScreenOff } from './activity-time.js';
+import { getEmailConfig, saveEmailConfig, DEFAULT_NOTIFY_EMAIL } from './email.js';
+import { lookupGeo, isPublicIp, normalizeIp } from './geo.js';
 
 const corsHeaders = {
     "Access-Control-Allow-Origin": "*",
@@ -661,6 +663,9 @@ async function runCleanup(env) {
         await env.DB.prepare(
             `DELETE FROM visitor_daily WHERE day < ?`
         ).bind(shanghaiDay(now - 365 * DAY)).run();
+        await env.DB.prepare(
+            `DELETE FROM visitor_notify_state WHERE last_notified_at < ?`
+        ).bind(now - 365 * DAY).run();
     } catch (e) {
         // 访客表可能尚未就绪（migration 未应用），忽略
     }
@@ -1264,6 +1269,136 @@ async function handlePostAiConfig(request, env, url) {
     }
 }
 
+// [API] 读取当前用户的访客邮件提醒配置
+async function handleGetEmailConfig(request, env, url) {
+    try {
+        const username = await authUser(env, request);
+        if (!username) return createResponse(JSON.stringify({ error: "Unauthorized" }), 401);
+        const config = await getEmailConfig(env, username);
+        return createResponse(JSON.stringify({
+            username,
+            enabled: config.enabled,
+            recipient: config.recipient,
+            defaultRecipient: DEFAULT_NOTIFY_EMAIL,
+        }));
+    } catch (err) {
+        return createResponse(JSON.stringify({ error: err.message }), 500);
+    }
+}
+
+// [API] 保存当前用户的访客邮件提醒配置
+async function handlePostEmailConfig(request, env, url) {
+    try {
+        const username = await authUser(env, request);
+        if (!username) return createResponse(JSON.stringify({ error: "Unauthorized" }), 401);
+        const body = await request.json().catch(() => ({}));
+        const config = await saveEmailConfig(env, username, body);
+        return createResponse(JSON.stringify({
+            success: true,
+            username,
+            enabled: config.enabled,
+            recipient: config.recipient,
+            defaultRecipient: DEFAULT_NOTIFY_EMAIL,
+        }));
+    } catch (err) {
+        return createResponse(JSON.stringify({ success: false, error: err.message }), err.status || 500);
+    }
+}
+
+// [API] 当前访客 IP 或 WebRTC 泄漏 IP 的聚合归属地
+async function handleGeo(request, env, url) {
+    try {
+        const caller = normalizeIp(request.headers.get("CF-Connecting-IP") || "");
+        const requested = url.searchParams.get("ip") || "";
+        if (requested && !isPublicIp(requested)) {
+            return createResponse(JSON.stringify({ error: "Invalid public IP" }), 400);
+        }
+        const ip = requested ? normalizeIp(requested) : caller;
+        if (!ip) return createResponse(JSON.stringify({ error: "Location unavailable" }), 502);
+        const location = await lookupGeo(ip, requested ? {} : (request.cf || {}));
+        if (!location) return createResponse(JSON.stringify({ error: "Location unavailable" }), 502);
+        return createResponse(JSON.stringify({ ip, ...location }));
+    } catch (err) {
+        return createResponse(JSON.stringify({ error: "Location unavailable" }), 502);
+    }
+}
+
+// [API] 当前访客的出口 IP（供 WebRTC 泄漏比对）
+async function handleClientIp(request) {
+    return createResponse(JSON.stringify({
+        ip: normalizeIp(request.headers.get("CF-Connecting-IP") || ""),
+    }));
+}
+
+// [API] 创建 bash.ws DNS 泄漏测试 ID（浏览器仍需自行解析唯一子域名）
+async function handleDnsLeakId(request) {
+    try {
+        const response = await fetch("https://bash.ws/id", {
+            headers: { Accept: "text/plain" },
+            signal: AbortSignal.timeout(2500),
+        });
+        if (!response.ok) return createResponse(JSON.stringify({ error: "DNS test unavailable" }), 502);
+        const id = (await response.text()).trim();
+        if (!/^[a-f0-9]{8,32}$/i.test(id)) {
+            return createResponse(JSON.stringify({ error: "DNS test unavailable" }), 502);
+        }
+        return createResponse(JSON.stringify({ id }));
+    } catch (err) {
+        return createResponse(JSON.stringify({ error: "DNS test unavailable" }), 502);
+    }
+}
+
+function selectDnsResolvers(entries, accessCountry) {
+    const seen = new Set();
+    const resolvers = [];
+    for (const entry of entries) {
+        if (entry?.type !== "dns") continue;
+        const ip = normalizeIp(entry.ip || "");
+        if (!isPublicIp(ip) || seen.has(ip)) continue;
+        seen.add(ip);
+        resolvers.push({ ip, country: String(entry.country || "").toLowerCase() });
+    }
+    const country = String(accessCountry || "").toLowerCase();
+    const mismatched = country
+        ? resolvers.filter(resolver => resolver.country && resolver.country !== country)
+        : [];
+    const matched = country
+        ? resolvers.filter(resolver => resolver.country && resolver.country === country)
+        : [];
+    const unknown = country
+        ? resolvers.filter(resolver => !resolver.country)
+        : resolvers;
+    if (mismatched.length && matched.length) {
+        return [matched[0], mismatched[0]].map(resolver => resolver.ip);
+    }
+    return [...mismatched, ...matched, ...unknown].slice(0, 2).map(resolver => resolver.ip);
+}
+
+// [API] 轮询 bash.ws DNS 测试报告，并按访问出口国家挑选至多两个解析器
+async function handleDnsLeakResult(request, env, url) {
+    const id = String(url.searchParams.get("id") || "");
+    if (!/^[a-f0-9]{8,32}$/i.test(id)) {
+        return createResponse(JSON.stringify({ error: "Invalid test id" }), 400);
+    }
+    try {
+        const response = await fetch(`https://bash.ws/dnsleak/test/${id}?json`, {
+            headers: { Accept: "application/json" },
+            signal: AbortSignal.timeout(2500),
+        });
+        const contentType = response.headers.get("content-type") || "";
+        if (!response.ok || !contentType.includes("json")) {
+            return createResponse(JSON.stringify({ pending: true }));
+        }
+        const data = await response.json();
+        if (!Array.isArray(data)) return createResponse(JSON.stringify({ pending: true }));
+        const resolvers = selectDnsResolvers(data, request.cf?.country || "");
+        if (!resolvers.length) return createResponse(JSON.stringify({ pending: true }));
+        return createResponse(JSON.stringify({ pending: false, resolvers }));
+    } catch (err) {
+        return createResponse(JSON.stringify({ pending: true }));
+    }
+}
+
 // [API] 删除单个设备：DELETE /api/device/{id}
 async function handleDeleteDevice(request, env, url) {
     const deviceId = decodePathDeviceId(url.pathname.split("/").pop());
@@ -1378,6 +1513,10 @@ const ROUTES = {
     "GET /api/history":         handleHistory,
     "POST /api/chat":           handleChat,
     "POST /api/heartbeat":      handleHeartbeat,
+    "GET /api/geo":             handleGeo,
+    "GET /api/ip":              handleClientIp,
+    "GET /api/dnsleak/id":      handleDnsLeakId,
+    "GET /api/dnsleak/result":  handleDnsLeakResult,
     "GET /api/visitor-stats":   (request, env) => visitorStats(request, env, authUser),
     "POST /api/ai-summary":     handleAiSummary,
     "GET /api/ai-data":         handleAiData,
@@ -1387,6 +1526,8 @@ const ROUTES = {
     "POST /api/auth/logout":    handleLogout,
     "GET /api/user/ai-config":  handleGetAiConfig,
     "POST /api/user/ai-config": handlePostAiConfig,
+    "GET /api/user/email-config":  handleGetEmailConfig,
+    "POST /api/user/email-config": handlePostEmailConfig,
     "DELETE /api/devices":      handleDeleteDevices,
 };
 
@@ -1451,7 +1592,7 @@ async function dispatch(request, env, ctx) {
             if (pathname==='/api/sync' || pathname==='/api/chat' || pathname.startsWith('/api/report/')) await ensureCoreTables(env);
             if (pathname.startsWith('/api/visitor/') || pathname === '/api/presence') {
                 try {
-                    const response = await visitorRoute(request, env, url, authUser);
+                    const response = await visitorRoute(request, env, url, authUser, ctx);
                     if (response) return response;
                 } catch (error) {
                     console.error('Visitor route failed');

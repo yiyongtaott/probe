@@ -1,5 +1,7 @@
 import {fingerprintEnabled,fingerprintCollecting,validateFingerprint,requestContext,groupFor} from './fingerprint.js';
 import {isIPv4} from 'node:net';
+import {notifyVisit,VISIT_NOTIFY_COOLDOWN_MS} from './email.js';
+import {normalizePublicIps} from './geo.js';
 function sourceAddress(request) {
   const ip=request.headers.get('CF-Connecting-IP')||'';
   return {ip,ipv4:isIPv4(ip)&&Number(ip.split('.')[0])<224?ip:null};
@@ -12,7 +14,7 @@ export async function visitorProfile(request,env) {
   if(!/^[a-f0-9]{64}$/.test(token)) return null;
   return env.DB.prepare('SELECT * FROM visitor_profiles WHERE token_hash=?').bind(await hash(token)).first();
 }
-export async function visitorRoute(request,env,url,authUser) {
+export async function visitorRoute(request,env,url,authUser,ctx) {
   const path=url.pathname;
   const room=()=>env.PRESENCE.get(env.PRESENCE.idFromName('dashboard'));
   if(path==='/api/visitor/fingerprint' && request.method==='POST') {
@@ -39,13 +41,21 @@ export async function visitorRoute(request,env,url,authUser) {
   if(path==='/api/visitor/init' && request.method==='POST') {
     let profile=await visitorProfile(request,env), token;
     const now=Date.now(),{ip,ipv4}=sourceAddress(request);
+    const body=await request.json().catch(()=>({}));
+    const webrtcIps=normalizePublicIps(body?.webrtcIps,2);
+    const dnsIps=normalizePublicIps(body?.dnsIps,2);
+    const isNew=!profile,visitorId=profile?.id||crypto.randomUUID();
     if(!profile) {
       token=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
-      const id=crypto.randomUUID();
       await env.DB.prepare('INSERT INTO visitor_profiles(id,token_hash,name,first_seen,last_seen,last_ip,last_ipv4) VALUES(?,?,?,?,?,?,?)')
-        .bind(id,await hash(token),'访客',now,now,ip,ipv4).run();
-      profile={id,name:'访客',preset:0,avatar_version:0,observed_ms:0};
+        .bind(visitorId,await hash(token),'访客',now,now,ip,ipv4).run();
+      profile={id:visitorId,name:'访客',preset:0,avatar_version:0,observed_ms:0};
     } else await env.DB.prepare('UPDATE visitor_profiles SET last_seen=?,last_ip=?,last_ipv4=COALESCE(?,last_ipv4) WHERE id=?').bind(now,ip,ipv4,profile.id).run();
+    const notify=isNew||now-Number(profile.last_seen||0)>=VISIT_NOTIFY_COOLDOWN_MS;
+    if(notify){
+      const job=notifyVisit(env,{visitorId:profile.id,visitorName:profile.name,ip,webrtcIps,dnsIps,userAgent:request.headers.get('User-Agent')||'',referrer:request.headers.get('Referer')||'',cf:request.cf||{}}).catch(()=>{});
+      if(ctx?.waitUntil)ctx.waitUntil(job);else void job;
+    }
     return json({token,profile:{id:profile.id,name:profile.name,preset:profile.preset,avatarVersion:profile.avatar_version,observedMs:profile.observed_ms}});
   }
   if(path==='/api/presence' && request.method==='GET') {

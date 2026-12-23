@@ -12,6 +12,8 @@ const preview=!props.embedded && params.get('preview')==='1'
 const gameUrl=spriteGameUrl(props.embedded ? props.isLight : params.get('theme')==='light')
 const reduced=ref(!props.embedded && params.get('motion')!=='full' && matchMedia('(prefers-reduced-motion: reduce)').matches)
 const root=ref(null),canvas=ref(null),phase=ref(0)
+const duration=2, timelineDuration=8.5
+const sceneTime=seconds=>seconds/duration*timelineDuration
 const phases=['红雾正在笼罩幻想乡','找到万物的「目」','握碎结界 · 禁忌解放',preview ? '演出结束 · 可以进入游戏' : '结界已破碎 · 正在进入游戏']
 const status=computed(()=>phases[phase.value])
 const colors=['#70dafa','#8c9bf9','#b391ef','#f198c5','#f26d81','#ffa772','#ffe286','#82dbb4']
@@ -21,8 +23,8 @@ function enter() {clear();if(props.embedded) emit('complete');else location.repl
 function back(event) {if(props.embedded) {event.preventDefault();clear();emit('cancel')}}
 function skip(event) {if(props.embedded) {event.preventDefault();enter()}}
 function progress(seconds) {
-  root.value.style.setProperty('--entry-progress',String(seconds/8.5))
-  if(props.embedded) emit('progress',seconds/8.5)
+  root.value.style.setProperty('--entry-progress',String(seconds/duration))
+  if(props.embedded) emit('progress',seconds/duration)
 }
 function trapFocus(event) {
   if(!props.embedded || event.key!=='Tab') return
@@ -34,17 +36,18 @@ function trapFocus(event) {
 function render(now) {
   if(!running || document.hidden) return
   if(visibleSince===null) visibleSince=now
-  const seconds=Math.min(8.5,(elapsed+now-visibleSince)/1000)
+  const seconds=Math.min(duration,(elapsed+now-visibleSince)/1000)
+  const time=sceneTime(seconds)
   if(previous) renderer.sample(now-previous)
   previous=now
-  renderer.draw(seconds,reduced.value)
-  art.draw(seconds,reduced.value)
+  renderer.draw(time,reduced.value)
+  art.draw(time,reduced.value)
   progress(seconds)
   // Only the copy changes by stage; all visual poses are computed every frame.
-  phase.value=[2,4.2,6.5].filter(at=>seconds>=at).length
+  phase.value=[2,4.2,6.5].filter(at=>time>=at).length
   root.value.dataset.elapsed=seconds.toFixed(3)
   root.value.dataset.frames=String(++frames)
-  if(seconds>=8.5) {running=false;if(!preview) enter();return}
+  if(seconds>=duration) {running=false;if(!preview) enter();return}
   frame=requestAnimationFrame(render)
 }
 function visibility() {
@@ -65,7 +68,7 @@ function toggleMotion() {reduced.value=!reduced.value;start()}
 function resize() {
   renderer.resize(root.value.clientWidth,root.value.clientHeight)
   renderer.focus(...art.focus())
-  const time=Number(root.value.dataset.elapsed || 0)
+  const time=sceneTime(Number(root.value.dataset.elapsed || 0))
   renderer.draw(time,reduced.value);art.draw(time,reduced.value)
 }
 onMounted(()=>{

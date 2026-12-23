@@ -191,6 +191,7 @@ async function checkA11y(page) {
 }
 try {
   const page = await browser.newPage({viewport:{width:1440,height:960},hasTouch:true,reducedMotion:'reduce',timezoneId:'America/Chicago'})
+  await page.addInitScript(() => { window.RTCPeerConnection = undefined; window.__PROBE_DNS_LEAK_DISABLED__ = true })
   page.setDefaultTimeout(6500)
   page.on('pageerror', e=>issues.push(e.message))
   await page.route('**/*',mock)
@@ -467,6 +468,7 @@ try {
     await capture(page,'homepage-map-'+mode)
   }
   const longPlaylist = await browser.newPage({viewport:{width:390,height:600}})
+  await longPlaylist.addInitScript(() => { window.RTCPeerConnection = undefined; window.__PROBE_DNS_LEAK_DISABLED__ = true })
   await longPlaylist.addInitScript(() => localStorage.setItem('probe-personal-media-v1',JSON.stringify(
     Array.from({length:30},(_,i)=>({id:'playlist-'+i,kind:'music',title:'My track '+i,artist:'Test artist',url:'https://incompetech.com/test-'+i+'.mp3'}))
   )))
@@ -489,6 +491,7 @@ try {
   // Mocked time and game navigation avoid contacting the external game.
   for (const mode of ['dark','light']) {
     const inline = await browser.newPage({viewport:{width:mode==='light'?390:1440,height:844},reducedMotion:'reduce'})
+    await inline.addInitScript(() => { window.RTCPeerConnection = undefined; window.__PROBE_DNS_LEAK_DISABLED__ = true })
     inline.on('pageerror',error=>issues.push(error.message))
     await inline.addInitScript(mode=>localStorage.setItem('probe_theme',mode),mode)
     await inline.route('**/*',mock)
@@ -513,9 +516,9 @@ try {
     assert.equal(await inline.evaluate(()=>document.activeElement.classList.contains('scarlet-scene')),true)
     await inline.keyboard.press('Shift+Tab')
     assert.equal(await inline.evaluate(()=>document.activeElement.classList.contains('skip')),true,'Focus must stay in the performance')
-    await inline.clock.runFor(1300)
+    await inline.clock.runFor(300)
     const early = await snapshot()
-    await inline.clock.runFor(3500)
+    await inline.clock.runFor(800)
     const midway = await snapshot()
     assert.notEqual(early.color,original.color)
     assert.notEqual(midway.color,early.color,'Palette must change continuously during the performance')
@@ -543,9 +546,9 @@ try {
     assert.deepEqual(await snapshot(),original,'Returning from the game must restore the original palette')
     await inline.locator('.play').click()
     await inline.locator('.inline-scene').waitFor()
-    await inline.clock.runFor(8200)
+    await inline.clock.runFor(1800)
     assert.equal(inline.url(),sourceUrl,'The inline performance must keep its full viewing time')
-    await inline.clock.runFor(600)
+    await inline.clock.runFor(400)
     await inline.waitForURL('https://destroy.spritefusion.com/**')
     assert.equal(new URL(inline.url()).searchParams.get('url'),'flandretiamat.dpdns.org/map-'+mode)
     assert.equal(inline.context().pages().length,1,'The launcher must not create another tab')

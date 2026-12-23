@@ -1,12 +1,13 @@
 <script setup>
 import { nextTick, ref, watch } from 'vue'
-import { LogOut, UserRound, Camera, Sparkles, ShieldCheck, Check } from '@lucide/vue'
+import { LogOut, UserRound, Camera, Sparkles, ShieldCheck, Check, Mail } from '@lucide/vue'
 import { useAuth } from '../composables/useAuth'
 import { useHeartbeat } from '../composables/useHeartbeat'
 import { useAi } from '../composables/useAi'
 import OverlayDialog from './OverlayDialog.vue'
 import AiSettings from './AiSettings.vue'
 import MediaSettings from './MediaSettings.vue'
+import EmailSettings from './EmailSettings.vue'
 
 const auth = useAuth()
 const { authName, authUser, authPass, authToken, authLoading, authStatus, authDevice } = auth
@@ -22,6 +23,7 @@ const tabs = [
   { name:'profile', label:'昵称与头像', icon:Camera },
   { name:'ai', label:'AI 模型', icon:Sparkles },
   { name:'media', label:'图片与音乐', icon:Camera },
+  { name:'email', label:'邮箱提醒', icon:Mail },
 ]
 function select(tab) {
   active.value = tab
@@ -102,6 +104,7 @@ defineExpose({ open })
     </div>
     <AiSettings v-if="active==='ai'" />
     <MediaSettings v-if="active==='media'" />
+    <EmailSettings v-if="active==='email'" />
   </OverlayDialog>
 </template>
 

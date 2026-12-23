@@ -1,0 +1,134 @@
+{
+  "day": "2026-12-11",
+  "timezone": "Asia/Shanghai",
+  "rawRows": 2594,
+  "screenStates": 0,
+  "invalidRows": 20,
+  "noiseRows": 12,
+  "devices": {
+    "notebook": {
+      "milliseconds": 37172428,
+      "duration": "10h19m32s"
+    },
+    "phone": {
+      "milliseconds": 73128791,
+      "duration": "20h18m48s"
+    }
+  },
+  "total": "30h38m21s",
+  "recordedIntervalUnion": "23h53m38s",
+  "recordedCrossDeviceOverlap": "6h44m43s",
+  "phoneLongRecords": [
+    {
+      "id": 296056,
+      "title": "QQ - 猫娘！ 聊天信息",
+      "start": "2026-12-11 02:56:57",
+      "end": "2026-12-11 04:00:07",
+      "counted": "1h03m10s"
+    },
+    {
+      "id": 296383,
+      "title": "全局搜索",
+      "start": "2026-12-11 06:09:43",
+      "end": "2026-12-11 06:41:43",
+      "counted": "0h31m59s"
+    },
+    {
+      "id": 296558,
+      "title": "Edge",
+      "start": "2026-12-11 07:15:06",
+      "end": "2026-12-11 07:45:15",
+      "counted": "0h30m09s"
+    },
+    {
+      "id": 296559,
+      "title": "Edge",
+      "start": "2026-12-11 07:45:15",
+      "end": "2026-12-11 08:15:40",
+      "counted": "0h30m24s"
+    },
+    {
+      "id": 296589,
+      "title": "QQ - Tulpa系统的小茶馆",
+      "start": "2026-12-11 08:22:59",
+      "end": "2026-12-11 16:10:00",
+      "counted": "7h47m00s"
+    },
+    {
+      "id": 296916,
+      "title": "QQ - 更多操作",
+      "start": "2026-12-11 17:16:15",
+      "end": "2026-12-11 17:47:13",
+      "counted": "0h30m58s"
+    },
+    {
+      "id": 297061,
+      "title": "设置",
+      "start": "2026-12-11 18:04:56",
+      "end": "2026-12-11 18:30:56",
+      "counted": "0h25m59s"
+    },
+    {
+      "id": 297209,
+      "title": "信息",
+      "start": "2026-12-11 18:30:56",
+      "end": "2026-12-11 19:47:08",
+      "counted": "1h16m12s"
+    },
+    {
+      "id": 297401,
+      "title": "哔哩哔哩 - 合集 · 第37集 帮我把鞋脱了",
+      "start": "2026-12-11 20:03:38",
+      "end": "2026-12-11 20:54:28",
+      "counted": "0h50m49s"
+    },
+    {
+      "id": 297612,
+      "title": "信息",
+      "start": "2026-12-11 20:54:57",
+      "end": "2026-12-11 21:36:18",
+      "counted": "0h41m20s"
+    },
+    {
+      "id": 298118,
+      "title": "邮件",
+      "start": "2026-12-11 21:38:45",
+      "end": "2026-12-11 23:27:08",
+      "counted": "1h48m23s"
+    }
+  ],
+  "topPhoneApps": [
+    {
+      "title": "QQ - Tulpa系统的小茶馆",
+      "duration": "7h47m16s"
+    },
+    {
+      "title": "信息",
+      "duration": "1h58m20s"
+    },
+    {
+      "title": "邮件",
+      "duration": "1h51m45s"
+    },
+    {
+      "title": "Edge",
+      "duration": "1h27m31s"
+    },
+    {
+      "title": "QQ - 猫娘！ 聊天信息",
+      "duration": "1h03m12s"
+    },
+    {
+      "title": "哔哩哔哩 - 合集 · 第37集 帮我把鞋脱了",
+      "duration": "0h50m49s"
+    },
+    {
+      "title": "QQ - 更多操作",
+      "duration": "0h32m24s"
+    },
+    {
+      "title": "全局搜索",
+      "duration": "0h31m59s"
+    }
+  ]
+}

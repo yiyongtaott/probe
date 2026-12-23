@@ -1,4 +1,4 @@
-﻿# Dashboard analytics and presence
+# Dashboard analytics and presence
 
 ## Presentation
 
@@ -25,6 +25,8 @@ See [daily statistics](DAILY-STATISTICS.md) for caching, backfill and deployment
 - A Durable Object coordinates per-tab WebSocket connections. A foreground tab takes precedence over background tabs. Normal visibility and close events are pushed immediately. Missing confirmations become unknown after three seconds; suspended connections are eventually removed. Observation time includes confirmed foreground/background intervals and is counted once per visitor, regardless of tab count.
 - Visitors can choose one of eight presets or upload JPEG, PNG, or WebP files up to 5 MB. The browser crops to a 128-pixel square PNG with a 64 KB limit. The server verifies the signature, dimensions, size, and owner credential. D1 stores the image.
 - Anonymous JSON and WebSocket responses omit IP fields. Login sessions control privileged views; logout revokes existing privileged WebSocket connections. The browser clears privileged state on authentication changes.
+- The hidden-tab companion changes the document title with one of several prompts, shows time-aware return cards, calls the same-origin `/api/geo` aggregation endpoint on the second and later returns, and may replace a card with a low-battery warning when the browser reports under 10% while discharging. The Worker combines VORE, Taobao, Tencent IP2City, zxinc, ipwho.is, IP2Location, api.ip.sb and Cloudflare `request.cf`, selecting the best-supported city by weighted consensus; BigDataCloud reverse geocoding of IP.SB coordinates (with an OpenStreetMap Nominatim fallback) adds an agreeing district and postal code. A load-time WebRTC STUN probe reports public ICE candidates; if one differs from `/api/ip`, the popup and visitor email show a proxy/VPN warning with both exits and their locations. A parallel DNS probe triggers bash.ws lookups and reads the result through the Worker; a resolver country mismatch adds a DNS-leak warning and DNS exit rows to the popup and email, with mixed resolvers labelled partial. It is not mounted in the anonymous `/map-*` snapshots. See the project README for the copy and privacy behavior.
+- New or returning visitors (30-minute per-visitor window) send one Resend email to `2314063607@qq.com` by default. The message is rendered with a light palette and explicit `color-scheme: light` guards so its text remains readable in QQ Mail dark mode. The IP shown is the connection that triggered the alert; another IPv4/IPv6 connection from the same device can differ. Signed-in accounts can change the toggle and recipient under `个人设置 → 邮箱提醒`; the Worker secret `RESEND_API_KEY` is required for delivery. The D1 tables are additive in `0010_email_notifications.sql`.
 
 ## Required deployment changes
 
@@ -48,7 +50,7 @@ Sources used for the API adapter: [Workers analytics](https://developers.cloudfl
 
 ## Validation
 
-Run `npm run build` in `frontend`, `node --test tests/dashboard.test.mjs tests/resources.test.mjs tests/activity-time.test.mjs` in this directory, and `npx wrangler deploy --dry-run` to validate packaging.
+Run `npm run build` in `frontend`, `node --test tests/geo.test.mjs tests/email-notifications.test.mjs tests/dashboard.test.mjs tests/resources.test.mjs tests/activity-time.test.mjs` in this directory, and `npx wrangler deploy --dry-run` to validate packaging. The dashboard companion tests are `node frontend/tests/tab-presence.test.mjs`, `node frontend/tests/tab-presence.mjs`, and `node frontend/tests/email-settings.mjs`.
 
 For integration tests, apply the new migration to a prepared local database, start `npx wrangler dev --local --test-scheduled`, and set `PROBE_TEST_ORIGIN=http://127.0.0.1:8787` before running the test file. The integration tests create local visitor fixtures. The existing repository tracks a local Wrangler database; prefer an isolated `--persist-to` directory for future runs.
 

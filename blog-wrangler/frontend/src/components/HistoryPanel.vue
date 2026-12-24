@@ -2,7 +2,7 @@
 import WindowCard from './WindowCard.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import {
-  History, Sparkles, Settings2, ChevronDown, ChevronRight, ChevronLeft, ChevronUp,
+  History, Sparkles, Settings2, ChevronDown, ChevronRight, ChevronLeft, ChevronUp, Download, Search,
 } from '@lucide/vue'
 import ActivityCharts from './ActivityCharts.vue'
 import { gameMap } from '../composables/theme'
@@ -22,6 +22,16 @@ const {
 } = useHistory()
 const { authToken } = authState()
 const { aiLoading, aiSummary, openAiSummary, resetManual } = useAi()
+const query = ref('')
+const visibleRows = computed(() => {
+  const needle = query.value.trim().toLowerCase()
+  if (!needle) return rows.value
+  return rows.value.filter(row => {
+    const fields = [row.window_title, row.device_id, getDeviceName(row.device_id), row.wifi, row.battery]
+    if (authToken.value) fields.push(row.lan)
+    return fields.some(value => String(value || '').toLowerCase().includes(needle))
+  })
+})
 const list = ref(null)
 const viewer = ref(null)
 const manual = ref(null)
@@ -48,6 +58,7 @@ watch(authToken, (token) => {
 watch([devices,range], resetManual)
 // Coalesce filter gestures before querying history.
 watch([filters, authToken], (_, prev, cleanup) => {
+  query.value = ''
   waiting.value = !!devices.value.length
   if (!waiting.value) return
   if (gameMap) { waiting.value = false; go(0); return }
@@ -59,6 +70,7 @@ watch([filters, authToken], (_, prev, cleanup) => {
 }, { immediate:true })
 
 async function go(direction) {
+  if (direction) query.value = ''
   await loadHistory(direction)
   await nextTick()
   if (list.value && !error.value) list.value.scrollTop = 0
@@ -72,6 +84,29 @@ function summarize() {
   manual.value.open()
   if (!aiSummary.value && !aiLoading.value) openAiSummary(devices.value, range.value)
 }
+function exportCsv() {
+  if (!visibleRows.value.length) return
+  const includeLan = !!authToken.value
+  const headers = ['recorded_at','time_beijing','device_id','device','window_title','duration_ms','duration','wifi', ...(includeLan ? ['lan'] : []), 'battery']
+  const escape = value => {
+    const text = value == null ? '' : String(value)
+    return /[",\r\n]/.test(text) ? '"' + text.replaceAll('"','""') + '"' : text
+  }
+  const lines = [headers, ...visibleRows.value.map(row => [
+    row.recorded_at, formatBeijing(row.recorded_at), row.device_id, getDeviceName(row.device_id),
+    row.window_title, row.duration_ms, duration(row), row.wifi, ...(includeLan ? [row.lan] : []), row.battery,
+  ])]
+  const blob = new Blob(['\ufeff' + lines.map(line => line.map(escape).join(',')).join('\r\n')], { type:'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `flandre-history-${formatBeijing(Date.now()).slice(0,16).replace(/[\/ :]/g,'-')}.csv`
+  link.style.display = 'none'
+  document.body.append(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
 </script>
 
 <template>
@@ -79,6 +114,7 @@ function summarize() {
     <div class="space section-heading">
       <h2 class="title" id="history-heading"><History />活动历史</h2>
       <div class="actions inline">
+        <button class="icon-btn quiet" title="导出当前页 CSV（含当前筛选）" aria-label="导出当前页 CSV" :disabled="!visibleRows.length" @click="exportCsv"><Download /></button>
         <button class="icon-btn quiet" title="模型设置" aria-label="模型设置" @click="$emit('settings','ai')"><Settings2 /></button>
         <button class="btn tinted" :disabled="!devices.length" @click="summarize">
           <Sparkles />{{aiLoading?'分析中…':'AI 总结'}}
@@ -95,7 +131,12 @@ function summarize() {
       <p v-else-if="(waiting || loading || changed) && !rows.length" class="state loading" role="status">正在读取活动历史…</p>
       <p v-else-if="!rows.length" class="state">所选时段暂无活动记录</p>
       <template v-else>
-        <div class="history-window scrollable" ref="list" :aria-busy="loading || changed" tabindex="0" role="region" aria-label="活动记录表格">
+        <label class="history-search">
+          <Search /><span class="sr-only">搜索当前页记录</span>
+          <input v-model.trim="query" type="search" placeholder="搜索窗口、设备、WiFi…" autocomplete="off">
+        </label>
+        <p v-if="!visibleRows.length" class="state">当前页没有匹配记录</p>
+        <div v-else class="history-window scrollable" ref="list" :aria-busy="loading || changed" tabindex="0" role="region" aria-label="活动记录表格">
           <table class="history-table">
             <thead>
               <tr>
@@ -108,7 +149,7 @@ function summarize() {
               </tr>
             </thead>
             <tbody>
-              <tr v-for="row in rows" :key="row.id" @click="inspect(row)">
+              <tr v-for="row in visibleRows" :key="row.id" @click="inspect(row)">
                 <td class="date-col"><time>{{formatBeijing(row.recorded_at).slice(5)}}</time></td>
                 <td class="device-col">
                   <span class="device-key" :style="{'--device':getDeviceColor(row.device_id)}">{{getDeviceName(row.device_id)}}</span>
@@ -130,7 +171,7 @@ function summarize() {
             <select aria-label="每页条数" v-model="size">
               <option v-for="n in gameMap?[20]:[40,80,120,200]" :value="n" :key="n">{{n}} 条 / 页</option>
             </select>
-            <span class="description">本页 {{rows.length}} 条</span>
+            <span class="description">{{ query ? `筛选 ${visibleRows.length} / ${rows.length} 条` : `本页 ${rows.length} 条` }}</span>
           </div>
           <div class="inline">
             <button class="icon-btn" aria-label="上一页" :disabled="changed || loading || !stack.length" @click="go(-1)"><ChevronLeft/></button>
@@ -167,6 +208,11 @@ function summarize() {
 <style scoped>
 .records {padding-block:18px}
 .records .loading {min-height:426px}
+.history-search {display:flex;align-items:center;gap:7px;margin-top:14px;padding:0 10px;border:1px solid var(--edge);border-radius:10px;background:var(--recess);color:var(--muted)}
+.history-search svg.lucide {width:15px;height:15px}
+.history-search input {width:100%;border:0;background:transparent;padding:8px 0;font-size:13px;min-height:0}
+.history-search input:focus-visible {box-shadow:none;outline:none}
+.history-search:focus-within {border-color:var(--accent);box-shadow:0 0 0 3px var(--tint)}
 .again {margin-top:18px}
 .actions {gap:6px}
 .history-window {margin:17px calc(-1 * var(--pad)) 0;max-height:360px;scroll-padding-top:48px;border-block:1px solid var(--line)}

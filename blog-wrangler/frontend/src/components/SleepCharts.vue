@@ -1,7 +1,7 @@
 <script setup>
 import WindowCard from './WindowCard.vue'
 import { ref, watch, computed } from 'vue'
-import { MoonStar, Clock3 } from '@lucide/vue'
+import { MoonStar, Clock3, Download } from '@lucide/vue'
 import { API_BASE, BABY_DEVICE_ID, formatBeijing, getDeviceName, getDeviceColor } from '../utils/helpers'
 import { authState, authHeaders } from '../composables/useAuth'
 const phone=ref('phone'),computers=ref(['desktop','notebook']),days=ref([]),loading=ref(false),error=ref('')
@@ -104,13 +104,38 @@ function describe(p){
   if(!p.valid)return date(p.day)+' 暂无记录'
   return date(p.day)+' 入睡 '+clock(p.bedtime)+' 起床 '+clock(p.wakeTime)+' 约 '+duration(p.wakeTime-p.bedtime)
 }
+function exportCsv() {
+  if (!nights.value.length) return
+  const escape = value => {
+    const text = value == null ? '' : String(value)
+    return /[",\r\n]/.test(text) ? '"' + text.replaceAll('"','""') + '"' : text
+  }
+  const lines = [['day','bedtime_beijing','wake_time_beijing','duration_minutes','duration_hours','confidence','source'],
+    ...nights.value.map(d => [
+      d.day, clock(d.bedtime), clock(d.wakeTime), Math.round((d.wakeTime-d.bedtime)/60000),
+      ((d.wakeTime-d.bedtime)/3600000).toFixed(2), d.confidence || '', d.source || '',
+    ])]
+  const blob = new Blob(['\ufeff' + lines.map(line => line.map(escape).join(',')).join('\r\n')], { type:'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `flandre-sleep-${formatBeijing(Date.now()).slice(0,10).replaceAll('/','-')}.csv`
+  link.style.display = 'none'
+  document.body.append(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
 </script>
 
 <template>
 <WindowCard path="~/health/sleep.csv" class="sleep-panel section" id="sleep" aria-labelledby="sleep-heading">
   <header class="space section-heading">
     <h2 id="sleep-heading" class="title"><MoonStar />睡眠趋势</h2>
-    <span class="description">近 30 天 · 北京时间</span>
+    <div class="inline">
+      <button v-if="nights.length" class="text-action" aria-label="导出睡眠 CSV" @click="exportCsv"><Download />导出 CSV</button>
+      <span class="description">近 30 天 · 北京时间</span>
+    </div>
   </header>
   <div class="panel">
     <div class="toolbar space wrap">

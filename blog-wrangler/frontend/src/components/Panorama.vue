@@ -35,13 +35,13 @@ onBeforeUnmount(() => {
 <template>
   <WindowCard id="overview" class="hero" aria-label="概览">
     <div id="about" class="profile">
-      <div class="avatar"><img :src="MASCOT_IMG" alt=""></div>
+      <div class="avatar"><img :src="MASCOT_IMG" alt="" decoding="async" fetchpriority="high"></div>
       <div class="identity">
         <h1>FlandreTiamat</h1>
         <span class="alias">Lilith</span>
       </div>
       <div class="landscape" aria-hidden="true">
-        <Transition name="art"><img :key="wallpaper" :src="wallpaper" alt=""></Transition>
+        <Transition name="art"><img :key="wallpaper" :src="wallpaper" alt="" decoding="async"></Transition>
       </div>
     </div>
     <div class="meta">

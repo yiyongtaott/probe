@@ -1,7 +1,7 @@
 <script setup>
 import WindowCard from './WindowCard.vue'
-import { computed,ref } from 'vue'
-import { Sparkles, ArrowUpRight } from '@lucide/vue'
+import { computed,onBeforeUnmount,ref } from 'vue'
+import { Sparkles, ArrowUpRight, Check, Copy } from '@lucide/vue'
 import { useAi } from '../composables/useAi'
 import { formatBeijing } from '../utils/helpers'
 import OverlayDialog from './OverlayDialog.vue'
@@ -9,6 +9,8 @@ import SummaryText from './SummaryText.vue'
 
 const { dailySummary:report, dailyLoading, dailyError, loadDailySummary } = useAi()
 const full = ref(null)
+const copied = ref(false)
+let copiedTimer
 const preview = computed(() => {
   const lines = report.value?.summary.split(/\r?\n/).map(s=>s.trim().replace(/\*\*|^#{1,6}\s+|^[-*+]\s+/g,'')).filter(Boolean) || []
   return lines.find(line => line.length >= 26) || lines[0]
@@ -17,6 +19,18 @@ const range = computed(() => {
   if (!report.value) return ''
   return [report.value.start_ms,report.value.end_ms].map(t => formatBeijing(t).slice(5,16)).join(' – ')
 })
+async function copy() {
+  if (!report.value) return
+  try {
+    await navigator.clipboard.writeText(report.value.summary)
+    copied.value = true
+    clearTimeout(copiedTimer)
+    copiedTimer = setTimeout(() => { copied.value = false }, 2000)
+  } catch {
+    copied.value = false
+  }
+}
+onBeforeUnmount(() => clearTimeout(copiedTimer))
 </script>
 
 <template>
@@ -38,6 +52,11 @@ const range = computed(() => {
       <template v-if="report">
         <time class="description">{{range}} · 北京时间</time>
         <SummaryText :text="report.summary" />
+        <div class="brief-actions">
+          <button class="btn small" @click="copy">
+            <component :is="copied ? Check : Copy" />{{ copied ? '已复制' : '复制全文' }}
+          </button>
+        </div>
       </template>
     </OverlayDialog>
   </WindowCard>
@@ -57,6 +76,7 @@ p {margin-top:10px}
 .excerpt {line-height:1.85;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .text-action {white-space:nowrap;flex:none}
 .report {margin-top:16px}
+.brief-actions {margin-top:16px;display:flex;justify-content:flex-end}
 @media(max-width:600px){
   .heading {flex-direction:column;align-items:start;gap:6px}
   .space {align-items:start}

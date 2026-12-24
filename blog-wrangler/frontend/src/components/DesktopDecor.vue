@@ -16,7 +16,7 @@ greet()
 
 <template>
   <div class="wall" aria-hidden="true">
-    <Transition name="fade"><img :src="wallpaper" :key="wallpaper" alt="" fetchpriority="high"></Transition>
+    <Transition name="fade"><img :src="wallpaper" :key="wallpaper" alt="" fetchpriority="high" decoding="async"></Transition>
   </div>
   <div class="shade" :class="{hidden:zen}" aria-hidden="true"></div>
   <div v-if="MASCOT_IMG" class="buddy" :class="{hidden:zen}" :inert="zen || busy">
@@ -24,7 +24,7 @@ greet()
     <template v-else>
       <button class="fold" title="收起看板娘" aria-label="收起看板娘" @click="collapsed=true"><ChevronsDown/></button>
       <button class="character" aria-label="换一句台词" @click="greet">
-        <span>{{quote}}</span><img :src="MASCOT_IMG" alt="">
+        <span>{{quote}}</span><img :src="MASCOT_IMG" alt="" decoding="async">
       </button>
     </template>
   </div>

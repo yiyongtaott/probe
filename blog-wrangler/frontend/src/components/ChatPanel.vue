@@ -63,6 +63,7 @@ function send() {
         </div>
         <form class="space" @submit.prevent="send">
           <input ref="input" v-model="chatInput" aria-label="消息" :placeholder="isOnline?'写条消息…':'等待连接…'"
+            maxlength="500" autocomplete="off"
             @keydown.enter="e=>{if(e.isComposing || e.keyCode===229)e.preventDefault()}" />
           <button class="btn primary" type="submit" :disabled="!isOnline || !chatInput.trim() || sending">
             <SendHorizontal/>{{sending?'发送中':'发送'}}

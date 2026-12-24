@@ -1,6 +1,6 @@
 <script setup>
 import { nextTick, ref, watch } from 'vue'
-import { LogOut, UserRound, Camera, Sparkles, ShieldCheck, Check, Mail } from '@lucide/vue'
+import { LogOut, UserRound, Camera, Sparkles, ShieldCheck, Check, Mail, Palette } from '@lucide/vue'
 import { useAuth } from '../composables/useAuth'
 import { useHeartbeat } from '../composables/useHeartbeat'
 import { useAi } from '../composables/useAi'
@@ -8,6 +8,7 @@ import OverlayDialog from './OverlayDialog.vue'
 import AiSettings from './AiSettings.vue'
 import MediaSettings from './MediaSettings.vue'
 import EmailSettings from './EmailSettings.vue'
+import AppearanceSettings from './AppearanceSettings.vue'
 
 const auth = useAuth()
 const { authName, authUser, authPass, authToken, authLoading, authStatus, authDevice } = auth
@@ -21,6 +22,7 @@ const feedback = ref('')
 const tabs = [
   { name:'account', label:'账号', icon:UserRound },
   { name:'profile', label:'昵称与头像', icon:Camera },
+  { name:'appearance', label:'外观', icon:Palette },
   { name:'ai', label:'AI 模型', icon:Sparkles },
   { name:'media', label:'图片与音乐', icon:Camera },
   { name:'email', label:'邮箱提醒', icon:Mail },
@@ -103,6 +105,7 @@ defineExpose({ open })
       <p v-else-if="feedback" class="inline success" role="status"><Check />{{feedback}}</p>
     </div>
     <AiSettings v-if="active==='ai'" />
+    <AppearanceSettings v-if="active==='appearance'" />
     <MediaSettings v-if="active==='media'" />
     <EmailSettings v-if="active==='email'" />
   </OverlayDialog>

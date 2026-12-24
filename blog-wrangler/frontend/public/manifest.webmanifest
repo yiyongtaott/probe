@@ -1,0 +1,51 @@
+{
+  "name": "FLandre.Sys — FlandreTiamat Probe",
+  "short_name": "FLandre.Sys",
+  "description": "跨设备活动监控、活动统计、访客与音乐面板。",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0d101c",
+  "theme_color": "#0d101c",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "活动历史",
+      "short_name": "历史",
+      "url": "/#history",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "活动统计",
+      "short_name": "统计",
+      "url": "/#statistics",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "睡眠趋势",
+      "short_name": "睡眠",
+      "url": "/#sleep",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "聊天",
+      "short_name": "聊天",
+      "url": "/#chat",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

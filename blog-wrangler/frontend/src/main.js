@@ -2,7 +2,9 @@ import { createApp, defineAsyncComponent } from 'vue'
 import App from './App.vue'
 import './styles/custom.css'
 import { gameMap } from './composables/theme'
+import { initAppearance } from './composables/appearance'
 
+initAppearance()
 if(gameMap) document.documentElement.classList.add('map-loading')
 const entry = /^\/scarlet-entry\/?$/.test(location.pathname)
 const app = createApp(entry ? defineAsyncComponent(() => import('./components/ScarletEntry.vue')) : App)

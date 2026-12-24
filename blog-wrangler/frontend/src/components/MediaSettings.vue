@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue'
-import { addMedia, customMedia, removeMedia, selectedImage } from '../../media/library'
+import { addMedia, customMedia, removeMedia, selectWallpaper, selectedWallpaperId } from '../../media/library'
 const kind = ref('image')
 const title = ref('')
 const artist = ref('')
@@ -33,7 +33,9 @@ function remove(id) { feedback.value = removeMedia(id) || '已移除'; error.val
     <ul v-if="customMedia.length" class="media-list">
       <li v-for="item in customMedia" :key="item.id">
         <div><strong>{{item.title}}</strong><small>{{item.kind==='image'?'图片':'音乐'}} · {{item.local?'本次页面':'已保存链接'}}</small></div>
-        <button v-if="item.kind==='image'" class="btn" :aria-label="'使用图片 '+item.title" @click="selectedImage=item.url">使用</button>
+        <button v-if="item.kind==='image'" class="btn" :class="{ primary: selectedWallpaperId===item.id }"
+          :aria-label="'使用图片 '+item.title" :aria-pressed="selectedWallpaperId===item.id"
+          @click="selectWallpaper(item.id)">{{ selectedWallpaperId===item.id ? '使用中' : '使用' }}</button>
         <button class="btn" :aria-label="'移除资源 '+item.title" @click="remove(item.id)">移除</button>
       </li>
     </ul>

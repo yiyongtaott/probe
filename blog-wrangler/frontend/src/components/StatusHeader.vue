@@ -1,13 +1,13 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { UserRound, Sun, Moon, ArrowUpRight, Image, Eye, LayoutGrid, History, ChartNoAxesCombined, MoonStar, UsersRound, Cloud, MessagesSquare, Contact } from '@lucide/vue'
+import { UserRound, Sun, Moon, ArrowUpRight, Image, Eye, LayoutGrid, History, ChartNoAxesCombined, MoonStar, UsersRound, Cloud, MessagesSquare, Contact, Timer, Search } from '@lucide/vue'
 import { authState } from '../composables/useAuth'
 import { light } from '../composables/theme'
+import { toggleTheme as switchTheme } from '../composables/appearance'
 import { chatState } from '../composables/useChat'
 import { useSync } from '../composables/useSync'
-import { nextWallpaper } from '../desktop'
 
-defineEmits(['settings','zen'])
+defineEmits(['settings','zen','wallpapers','focus','command'])
 const { displayNodes } = useSync()
 const { lastSyncTime, syncFailed } = chatState
 const live = computed(() => displayNodes.value.filter(d => d.isOnline).length)
@@ -25,11 +25,7 @@ const links = computed(() => [
 const active = ref('overview')
 const toggleLabel = computed(() => light.value ? '切换到深色' : '切换到浅色')
 function toggleTheme() {
-  light.value = !light.value
-  const theme = light.value ? 'light' : 'dark'
-  document.documentElement.dataset.theme = theme
-  document.querySelector('meta[name=theme-color]').content = light.value ? '#f3f5fc' : '#0d101c'
-  try { localStorage.setItem('probe_theme', theme) } catch {}
+  switchTheme()
 }
 
 let frame, observer
@@ -85,7 +81,9 @@ onUnmounted(() => {
         <a href="#devices" class="counter inline" :class="{live:live && !syncFailed}" title="在线设备" aria-label="在线设备">
           <i class="dot"/>{{ !lastSyncTime || syncFailed ? '—' : live+'/'+displayNodes.length }}
         </a>
-        <button class="icon-btn quiet" title="切换壁纸" aria-label="切换壁纸" @click="nextWallpaper"><Image/></button>
+        <button class="icon-btn quiet" title="命令面板 (Ctrl+K)" aria-label="命令面板" @click="$emit('command')"><Search/></button>
+        <button class="icon-btn quiet" title="壁纸与收藏" aria-label="壁纸与收藏" @click="$emit('wallpapers')"><Image/></button>
+        <button class="icon-btn quiet" title="专注计时" aria-label="专注计时" @click="$emit('focus')"><Timer/></button>
         <button id="zen-toggle" class="icon-btn quiet" title="赏图" aria-label="赏图" @click="$emit('zen')"><Eye/></button>
         <button class="icon-btn quiet" :title="toggleLabel" :aria-label="toggleLabel" @click="toggleTheme">
           <Sun v-if="!light" /><Moon v-else />

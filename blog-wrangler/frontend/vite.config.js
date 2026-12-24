@@ -9,6 +9,32 @@ export default defineConfig({
       this.emitFile({ type:'asset', fileName:'visual-preview.html', source:readFileSync(new URL('./media/visual-preview.html', import.meta.url), 'utf8') })
     },
   }, {
+    name: 'font-preload',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, context) {
+        if (!context.bundle) return html
+        const font = Object.keys(context.bundle).find(name => name.endsWith('.woff2'))
+        const mascot = Object.keys(context.bundle).find(name => /(^|\/)mascot-[^/]+\.webp$/.test(name))
+        if (!font) return html
+        return {
+          html,
+          tags: [
+            {
+              tag: 'link',
+              attrs: { rel: 'preload', href: '/' + font, as: 'font', type: 'font/woff2', crossorigin: '' },
+              injectTo: 'head',
+            },
+            ...(mascot ? [{
+              tag: 'link',
+              attrs: { rel: 'preload', href: '/' + mascot, as: 'image', type: 'image/webp' },
+              injectTo: 'head',
+            }] : []),
+          ],
+        }
+      },
+    },
+  }, {
     name: 'game-artwork-manifest',
     generateBundle(_options, bundle) {
       const catalog=JSON.parse(readFileSync(new URL('./media/catalog.json',import.meta.url),'utf8'))

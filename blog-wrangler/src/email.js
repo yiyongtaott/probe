@@ -117,6 +117,50 @@ export function countryKey(value) {
   return COUNTRY_ALIASES[key] || key
 }
 
+function placeKey(value) {
+  return cleanText(value, 80)
+    .toLowerCase()
+    .replace(/\s+/g, '')
+    .replace(/(?:省|市|区|县|自治州|地区|盟)$/u, '')
+}
+
+function networkKind(value) {
+  const text = cleanText(value, 120).toLowerCase().replace(/\s+/g, '')
+  if (!text) return ''
+  if (/chinaunicom|中国联通|联通/.test(text)) return 'china-unicom'
+  if (/chinamobile|中国移动|移动/.test(text)) return 'china-mobile'
+  if (/chinatelecom|中国电信|电信/.test(text)) return 'china-telecom'
+  return text
+}
+
+function sameWebRtcPlace(a, b) {
+  const aCity = placeKey(a?.city)
+  const bCity = placeKey(b?.city)
+  if (aCity && bCity) return aCity === bCity
+  const aRegion = placeKey(a?.region)
+  const bRegion = placeKey(b?.region)
+  return !!aRegion && aRegion === bRegion
+}
+
+function sameWebRtcNetwork(a, b, accessNetwork = '') {
+  const access = [a?.isp, a?.org, accessNetwork].map(networkKind).filter(Boolean)
+  const webrtc = [b?.isp, b?.org].map(networkKind).filter(Boolean)
+  return access.some(value => webrtc.includes(value))
+}
+
+export function isWebRtcLeak({ accessIp, webrtcIp, accessLocation, webrtcLocation, accessNetwork = '' } = {}) {
+  if (!accessIp || !webrtcIp || accessIp === webrtcIp) return false
+  const accessCountry = countryKey(accessLocation?.country)
+  const webrtcCountry = countryKey(webrtcLocation?.country)
+  if (!accessCountry || !webrtcCountry) return false
+  if (accessCountry !== webrtcCountry) return true
+  if (sameWebRtcPlace(accessLocation, webrtcLocation)) return false
+  if (sameWebRtcNetwork(accessLocation, webrtcLocation, accessNetwork)) return false
+  const accessCity = placeKey(accessLocation?.city) || placeKey(accessLocation?.region)
+  const webrtcCity = placeKey(webrtcLocation?.city) || placeKey(webrtcLocation?.region)
+  return !!accessCity && !!webrtcCity
+}
+
 export function describeClient(userAgent = '') {
   const browser = /Edg\//.test(userAgent) ? 'Edge'
     : /OPR\//.test(userAgent) ? 'Opera'
@@ -275,7 +319,15 @@ export async function notifyVisit(env, visit = {}) {
       ...dnsIps.map(ip => lookupGeo(ip, {}).catch(() => null)),
     ])
     serverLocation = serverGeo
-    leaks = leakIps.map((ip, index) => ({ ip, location: extraGeos[index] }))
+    leaks = leakIps
+      .map((ip, index) => ({ ip, location: extraGeos[index] }))
+      .filter(leak => isWebRtcLeak({
+        accessIp: serverIp,
+        webrtcIp: leak.ip,
+        accessLocation: serverLocation || visit.cf,
+        webrtcLocation: leak.location,
+        accessNetwork: visit.cf?.org || visit.cf?.asOrganization || (visit.cf?.asn != null ? 'AS' + visit.cf.asn : ''),
+      }))
     dnsResolvers = dnsIps.map((ip, index) => ({
       ip,
       location: extraGeos[leakIps.length + index],

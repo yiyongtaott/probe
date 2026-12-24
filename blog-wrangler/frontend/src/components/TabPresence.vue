@@ -12,6 +12,7 @@ import {
   classifyTime,
   countryKey,
   fetchObservedIp,
+  isWebRtcLeak,
   lookupIpLocation,
   pickTitle,
   shouldTriggerBattery,
@@ -102,16 +103,26 @@ async function leakCardFor(observed, token) {
     }
   }
   if (token !== activity || document.hidden || !observedIp) return null
-  const leaks = ips.filter(ip => ip && ip !== observedIp)
-  if (!leaks.length && !dnsIps.length) return null
+  const rawLeaks = ips.filter(ip => ip && ip !== observedIp)
+  if (!rawLeaks.length && !dnsIps.length) return null
   const [proxyLocation, ...extraLocations] = await Promise.all([
     proxy ? Promise.resolve(proxy) : lookupIpLocation().catch(() => null),
-    ...leaks.slice(0, 2).map(ip => lookupIpLocation({ ip }).catch(() => null)),
+    ...rawLeaks.slice(0, 2).map(ip => lookupIpLocation({ ip }).catch(() => null)),
     ...dnsIps.map(ip => lookupIpLocation({ ip }).catch(() => null)),
   ])
   if (token !== activity || document.hidden) return null
-  const leakLocations = extraLocations.slice(0, Math.min(leaks.length, 2))
-  const dnsLocations = extraLocations.slice(Math.min(leaks.length, 2), Math.min(leaks.length, 2) + dnsIps.length)
+  const leakLocations = extraLocations.slice(0, Math.min(rawLeaks.length, 2))
+  const dnsLocations = extraLocations.slice(Math.min(rawLeaks.length, 2), Math.min(rawLeaks.length, 2) + dnsIps.length)
+  const accessLocation = proxyLocation || observed || null
+  const leakEntries = rawLeaks.slice(0, 2)
+    .map((ip, index) => ({ ip, location: leakLocations[index] }))
+    .filter(entry => isWebRtcLeak({
+      accessIp: observedIp,
+      webrtcIp: entry.ip,
+      accessLocation,
+      webrtcLocation: entry.location,
+    }))
+  const leaks = leakEntries.map(entry => entry.ip)
   const accessCountry = countryKey(proxyLocation?.country || observed?.country)
   const dnsResolvers = dnsIps.map((ip, index) => {
     const country = dnsLocations[index]?.country || ''
@@ -127,9 +138,9 @@ async function leakCardFor(observed, token) {
   if (!leaks.length && !dnsLeak) return null
   return buildLeakMessage({
     proxy: { ip: observedIp, place: proxyLocation?.place || '', country: proxyLocation?.country || '' },
-    leaks: leaks.slice(0, 2).map((ip, index) => ({
-      ip,
-      place: leakLocations[index]?.place || '',
+    leaks: leakEntries.map(entry => ({
+      ip: entry.ip,
+      place: entry.location?.place || '',
     })),
     dns: dnsResolvers,
     dnsLeak,
@@ -217,7 +228,7 @@ onBeforeUnmount(() => {
       <aside v-if="card" class="presence-toast" role="status" aria-live="polite" :aria-label="card.title">
         <div class="presence-card" :class="{'is-pending':card.pending}">
           <div class="presence-art">
-            <img :src="priestessArt" alt="" aria-hidden="true">
+            <img :src="priestessArt" alt="" aria-hidden="true" decoding="async">
           </div>
           <div class="presence-copy">
             <div class="presence-head">

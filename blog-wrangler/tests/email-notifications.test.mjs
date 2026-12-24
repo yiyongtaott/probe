@@ -258,6 +258,53 @@ test('notifyVisit looks up both exits and emails the WebRTC leak warning', async
   }
 })
 
+test('notifyVisit does not flag dual-stack IPv4/IPv6 WebRTC exits from the same network', async () => {
+  clearGeoCache()
+  const { db } = makeDb()
+  const env = { DB: db, RESEND_API_KEY: 're_test_key' }
+  const sent = []
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async (url, init) => {
+    const target = String(url)
+    if (target === 'https://api.resend.com/emails') {
+      sent.push(JSON.parse(init.body))
+      return Response.json({ id: 'email-dual-stack' })
+    }
+    if (target.startsWith('https://api.vore.top/')) {
+      return Response.json({
+        code: 200,
+        detail: {
+          country: '中国', state: '河北', city: '邯郸',
+          district: '峰峰矿区', zipcode: '056100', isp: '中国联通',
+        },
+        adcode: { p: '河北', c: '邯郸' },
+      })
+    }
+    return new Response('provider unavailable', { status: 503 })
+  }
+  try {
+    const result = await notifyVisit(env, {
+      visitorId: 'visitor-dual-stack',
+      visitorName: '双栈访客',
+      ip: '101.28.223.209',
+      webrtcIps: ['2408:821b:2f11:3c61:1cad:bce5:9834:ad88'],
+      userAgent: 'Mozilla/5.0 (Linux; Android 15) Chrome/131.0 Mobile Safari/537.36',
+      referrer: 'https://flandretiamat.dpdns.org/',
+      cf: {
+        country: '中国', region: '河北', city: '邯郸',
+        postalCode: '056100', asn: 4837, org: '中国联通',
+      },
+    })
+    assert.deepEqual(result, { sent: true })
+    assert.equal(sent.length, 1)
+    assert.doesNotMatch(sent[0].subject, /代理\/VPN/)
+    assert.doesNotMatch(sent[0].text, /WebRTC 出口/)
+  } finally {
+    globalThis.fetch = originalFetch
+    clearGeoCache()
+  }
+})
+
 test('notifyVisit emails a DNS leak when the resolver country differs from the access exit', async () => {
   clearGeoCache()
   const { db } = makeDb()

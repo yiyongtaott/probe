@@ -4,8 +4,8 @@ import { X } from '@lucide/vue'
 defineProps({ title: { type:String, required:true } })
 const emit = defineEmits(['close'])
 const dialog = ref(null)
-function open() { dialog.value.showModal() }
-function close() { dialog.value.close() }
+function open() { if (!dialog.value.open) dialog.value.showModal() }
+function close() { if (dialog.value.open) dialog.value.close() }
 onBeforeUnmount(() => dialog.value?.close())
 defineExpose({ open, close })
 </script>

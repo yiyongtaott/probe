@@ -1,12 +1,14 @@
 <script setup>
 import WindowCard from './WindowCard.vue'
 import { gameMap } from '../composables/theme'
-import { computed, ref, watch } from 'vue'
-import { ChartNoAxesCombined, ChevronDown, ChartPie, ListOrdered, CalendarDays } from '@lucide/vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ChartNoAxesCombined, ChevronDown, ChartPie, ListOrdered, CalendarDays, Share2 } from '@lucide/vue'
 import { API_BASE, fmtDuration, formatBeijing, getDeviceName, getDeviceColor, BABY_DEVICE_ID } from '../utils/helpers'
 import { authHeaders, authState } from '../composables/useAuth'
 import { request, pageCache } from '../composables/requests'
 import DeviceFilter from './DeviceFilter.vue'
+
+const ActivityShareDialog = defineAsyncComponent(() => import('./ActivityShareDialog.vue'))
 
 const devices = defineModel('devices', {required:true})
 const range = defineModel('range', {required:true})
@@ -15,6 +17,22 @@ const expandedDay = ref(null), expandedApp = ref(null)
 const hovered = ref(null), pinned = ref(null)
 const highlight = computed(() => hovered.value || pinned.value)
 const charts = ref(null), reservedHeight = ref(0)
+const share = ref(null)
+const showShare = ref(false)
+let shareLoading = false
+async function openShare() {
+  showShare.value = true
+  if (share.value) return share.value.open()
+  if (shareLoading) return
+  shareLoading = true
+  await nextTick()
+  for (let i = 0; i < 100 && !share.value; i++) await new Promise(resolve => setTimeout(resolve, 20))
+  shareLoading = false
+  share.value?.open()
+}
+function openShareFromCommand() { openShare() }
+onMounted(() => window.addEventListener('probe:open-share-card', openShareFromCommand))
+onBeforeUnmount(() => window.removeEventListener('probe:open-share-card', openShareFromCommand))
 const filter = computed(() => new URLSearchParams({ devices:[...devices.value].sort().join(','), range:range.value }).toString())
 const cache = pageCache()
 let generation = 0
@@ -85,7 +103,12 @@ const styleFor = (device, value, max) => ({ width:value/Math.max(max,1)*100+'%',
   <WindowCard path="~/telemetry/activity.stats" id="statistics" class="activity-charts section" aria-labelledby="stats-heading">
     <div class="space section-heading">
       <h2 class="title" id="stats-heading"><ChartNoAxesCombined />活动统计</h2>
-      <time v-if="data?.updatedAt" class="description">{{shortDate(data.updatedAt)}} 更新</time>
+      <div class="heading-actions">
+        <time v-if="data?.updatedAt" class="description">{{shortDate(data.updatedAt)}} 更新</time>
+        <button v-if="!gameMap" class="btn small" :disabled="!data || !deviceTotal" @click="openShare">
+          <Share2 />生成分享卡片
+        </button>
+      </div>
     </div>
     <DeviceFilter v-model:devices="devices" v-model:range="range" />
     <p v-if="!devices.length" class="panel state">请选择要统计的设备</p>
@@ -180,6 +203,7 @@ const styleFor = (device, value, max) => ({ width:value/Math.max(max,1)*100+'%',
       <p class="period description">{{shortDate(data.start)}} – {{shortDate(data.end)}} · 北京时间</p>
     </template>
   </WindowCard>
+  <ActivityShareDialog v-if="!gameMap && showShare" ref="share" :stats="data" />
 </template>
 
 <style scoped>
@@ -230,6 +254,7 @@ const styleFor = (device, value, max) => ({ width:value/Math.max(max,1)*100+'%',
 .app-device {font-size:12px;color:var(--muted);gap:5px}
 .app-device::before {width:7px;height:7px}
 .period {text-align:right;font-size:12px;margin-top:10px}
+.heading-actions {display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:flex-end}
 @media(max-width:960px) {
   .breakdown {gap:11px}
   .share {font-size:13px}

@@ -9,6 +9,7 @@ import {
   buildTimeMessage,
   classifyTime,
   fetchObservedIp,
+  isWebRtcLeak,
   lookupIpLocation,
   pickTitle,
   resetLocationCache,
@@ -111,6 +112,35 @@ test('leak message exposes both exit IPs and their places', () => {
   assert.equal(message.facts[1].label, 'WebRTC 出口')
   assert.match(message.facts[1].value, /101\.28\.223\.209/)
   assert.match(message.facts[1].value, /邯郸/)
+})
+
+test('same-network IPv4/IPv6 WebRTC exits are not reported as leaks', () => {
+  const access = {
+    country: '中国', region: '河北', city: '邯郸', district: '峰峰矿区',
+    isp: '中国联通', org: '中国联通',
+  }
+  const webrtc = {
+    country: '中国', region: '河北省', city: '邯郸市', district: '峰峰矿区',
+    isp: '联通', org: 'China Unicom',
+  }
+  assert.equal(isWebRtcLeak({
+    accessIp: '101.28.223.209',
+    webrtcIp: '2408:821b:2f11:3c61:1cad:bce5:9834:ad88',
+    accessLocation: access,
+    webrtcLocation: webrtc,
+  }), false)
+  assert.equal(isWebRtcLeak({
+    accessIp: '101.28.223.209',
+    webrtcIp: '2408:821b:2f11:3c61:1cad:bce5:9834:ad88',
+    accessLocation: access,
+    webrtcLocation: { ...webrtc, country: '美国' },
+  }), true)
+  assert.equal(isWebRtcLeak({
+    accessIp: '101.28.223.209',
+    webrtcIp: '2408:821b:2f11:3c61:1cad:bce5:9834:ad88',
+    accessLocation: access,
+    webrtcLocation: null,
+  }), false)
 })
 
 test('DNS leak message exposes the access exit and resolver exits', () => {

@@ -210,6 +210,12 @@ try {
   await page.goto(origin)
   const dock = page.locator('.music-dock')
   await dock.waitFor()
+  // The wallpaper button must work on the very first click after cold mount, with no lazy chunk.
+  await btn('壁纸与收藏').click()
+  await page.locator('dialog[open]').getByRole('heading',{name:'壁纸与收藏'}).waitFor()
+  assert.equal(await page.locator('dialog[open]').getByRole('button',{name:'自动轮换',exact:true}).getAttribute('aria-pressed'),'true')
+  assert.match(await page.locator('dialog[open]').getByRole('status').innerText(),/每 15 秒切换/)
+  await close()
   assert.equal(await page.locator('link[rel="manifest"]').getAttribute('href'),'/manifest.webmanifest')
   assert.equal(await page.locator('meta[property="og:image"]').getAttribute('content'),'https://flandretiamat.dpdns.org/og-image.jpg')
   assert.match(await page.locator('link[rel="preload"][as="font"]').getAttribute('href'),/\.woff2$/)
@@ -381,7 +387,7 @@ try {
   const rotateButton = picker.getByRole('button',{name:'自动轮换',exact:true})
   await rotateButton.click()
   assert.equal(await rotateButton.getAttribute('aria-pressed'),'true')
-  assert.match(await picker.getByRole('status').innerText(),/每 5 秒切换/)
+  assert.match(await picker.getByRole('status').innerText(),/每 15 秒切换/)
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('probe-wallpaper-v1')).autoRotate),true)
   await picker.getByRole('button',{name:'跟随主题',exact:true}).click()
   await page.locator('.wall img[src*="twilight-"]').waitFor()
@@ -757,18 +763,53 @@ try {
     window.RTCPeerConnection = undefined
     window.__PROBE_DNS_LEAK_DISABLED__ = true
   })
-  await rotationPage.bringToFront()
   await rotationPage.route('**/*',mock)
   await rotationPage.routeWebSocket('**/api/presence**',()=>{})
+  await rotationPage.clock.install()
   await rotationPage.goto(origin)
-  await rotationPage.locator('.wall img').waitFor()
+  await rotationPage.locator('.wall img').last().waitFor()
+  await rotationPage.clock.pauseAt(await rotationPage.evaluate(()=>Date.now()) + 100)
   const beforeRotation = await rotationPage.locator('.wall img').last().getAttribute('src')
-  await rotationPage.waitForFunction(() => !!localStorage.getItem('probe-wallpaper-v1'), null, {timeout:9000})
+  await rotationPage.clock.runFor(14000)
+  assert.equal(await rotationPage.locator('.wall img').last().getAttribute('src'),beforeRotation,'Default rotation must not advance before 15 seconds')
+  await rotationPage.clock.runFor(2000)
+  await rotationPage.waitForFunction(src => Array.from(document.querySelectorAll('.wall img')).at(-1)?.getAttribute('src') !== src,beforeRotation)
+  await rotationPage.clock.runFor(800)
+  assert.equal(await rotationPage.locator('.wall img').count(),1)
   const rotationSaved = await rotationPage.evaluate(()=>JSON.parse(localStorage.getItem('probe-wallpaper-v1')))
   assert.equal(rotationSaved.autoRotate,true)
   assert.ok(rotationSaved.selected)
-  assert.notEqual(await rotationPage.locator('.wall img').last().getAttribute('src'), beforeRotation)
   await rotationPage.close()
+  // A slow-loading next wallpaper must not replace or fade out the current background until decoded.
+  const slowImagePage = await browser.newPage({viewport:{width:390,height:844},reducedMotion:'no-preference'})
+  await slowImagePage.addInitScript(() => {
+    window.RTCPeerConnection = undefined
+    window.__PROBE_DNS_LEAK_DISABLED__ = true
+  })
+  await slowImagePage.route('**/*',mock)
+  await slowImagePage.route('**/assets/daylight-*.webp',async route=>{
+    await new Promise(resolve=>setTimeout(resolve,1200))
+    await route.fulfill({path:path('../dist'+new URL(route.request().url()).pathname)})
+  })
+  await slowImagePage.routeWebSocket('**/api/presence**',()=>{})
+  await slowImagePage.goto(origin)
+  await slowImagePage.locator('.wall img[src*="twilight-"]').waitFor()
+  await slowImagePage.getByRole('button',{name:'壁纸与收藏'}).click()
+  await slowImagePage.locator('dialog[open]').getByRole('button',{name:/设为壁纸：.*白昼/}).click()
+  await slowImagePage.waitForTimeout(250)
+  const duringLoad = await slowImagePage.evaluate(()=>({
+    count:document.querySelectorAll('.wall img').length,
+    src:document.querySelector('.wall img')?.getAttribute('src')||'',
+    opacity:getComputedStyle(document.querySelector('.wall img')).opacity,
+  }))
+  assert.equal(duringLoad.count,1,'Old wallpaper must stay mounted while the next image downloads')
+  assert.match(duringLoad.src,/twilight-/)
+  assert.equal(duringLoad.opacity,'1')
+  await slowImagePage.locator('.wall img[src*="daylight-"]').waitFor({timeout:8000})
+  await slowImagePage.locator('.wall img[src*="daylight-"]').waitFor({state:'attached'})
+  await slowImagePage.waitForFunction(()=>document.querySelectorAll('.wall img').length===1,null,{timeout:5000})
+  assert.match(await slowImagePage.locator('.wall img').getAttribute('src'),/daylight-/)
+  await slowImagePage.close()
   // The launcher overlays the real dashboard and tints its actual palette.
   // Mocked time and game navigation avoid contacting the external game.
   for (const mode of ['dark','light']) {

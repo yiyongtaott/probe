@@ -34,7 +34,9 @@ greet()
 .wall,.shade,.wall img,.shade::after {position:fixed;inset:0;pointer-events:none}
 .wall {z-index:-2;overflow:hidden}
 .wall img {width:100%;height:100%;object-fit:cover;object-position:36% 40%}
-.fade-enter-active,.fade-leave-active {transition:opacity .65s}
+.fade-enter-active {z-index:2;transition:opacity .6s ease}
+.fade-leave-active {z-index:1;transition:none}
+.fade-leave-to {opacity:1}
 .fade-enter-from,.fade-leave-to {opacity:0}
 .shade {z-index:-1;background:var(--bg-overlay);transition:opacity .32s}
 .shade::after {content:"";opacity:.032;background:repeating-linear-gradient(0deg,#fff 0 1px,transparent 1px 4px)}

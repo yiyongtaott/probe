@@ -45,8 +45,8 @@ Keep public artwork in `frontend/src/assets/` for Vite imports or in `frontend/p
 | [D1 storage](https://developers.cloudflare.com/d1/platform/limits/) | 500 MB per database, 5 GB per account | 53 MB in `flandre-db` |
 | [D1 reads and writes](https://developers.cloudflare.com/d1/platform/pricing/) | 5 million rows read and 100,000 rows written per account per day | 1,242,575 rows read and 19,607 rows written in `flandre-db` over the preceding 24 hours |
 
-The 2026-12-24 production build contains 35 files under `frontend/dist/`
-(about 1.38 MiB), largest 242 KiB. `wrangler deploy --dry-run` reported a
+The 2026-12-24 production build contains 33 files under `frontend/dist/`
+(about 1.38 MiB), largest 245 KiB. `wrangler deploy --dry-run` reported a
 173.79 KiB Worker upload (45.36 KiB gzip) with the new social image, manifest,
 and generated app icons present. These are local build measurements, not a
 remote deployment.
@@ -79,7 +79,7 @@ The playlist includes a direct resource-management action and scrolls within the
 
 ## Wallpaper, appearance, focus, and local tools
 
-The header image button opens a wallpaper picker with bundled artwork and personal images. A chosen wallpaper is fixed across refreshes, favorites can be filtered, and "follow theme" restores the light/dark defaults. Auto-rotation is on by default, advances every 5 seconds while the page is visible, and can be stopped from the same dialog or the command palette. Local object-URL images remain session-only.
+The header image button opens a wallpaper picker with bundled artwork and personal images. The picker is part of the main bundle and stays mounted so the header button opens immediately on a cold page load. A chosen wallpaper is fixed across refreshes, favorites can be filtered, and "follow theme" restores the light/dark defaults. Auto-rotation is on by default, advances every 15 seconds while the page is visible, and can be stopped from the same dialog or the command palette. Before switching, the next wallpaper image is decoded and crossfades over the current background so the page does not flash dark while an image loads. Local object-URL images remain session-only.
 
 `个人设置 → 外观` offers dark, light, and system-following themes. The inline head script resolves the stored mode before Vue mounts so the initial paint does not flash the wrong palette. The header theme button switches to an explicit dark/light mode.
 

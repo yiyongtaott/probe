@@ -52,7 +52,7 @@ let savedWallpaper = {}
 try { if (!gameMap) savedWallpaper = JSON.parse(localStorage.getItem(wallpaperKey) || '{}') } catch { /* optional storage */ }
 export const selectedWallpaperId = ref(typeof savedWallpaper.selected === 'string' ? savedWallpaper.selected : '')
 export const favoriteWallpaperIds = ref(Array.isArray(savedWallpaper.favorites) ? savedWallpaper.favorites.filter(id => typeof id === 'string') : [])
-export const WALLPAPER_ROTATION_MS = 5000
+export const WALLPAPER_ROTATION_MS = 15000
 export const autoRotate = ref(savedWallpaper.autoRotate !== false)
 function reconcileWallpaper() {
   const ids = new Set(wallpapers.value.map(item => item.id))

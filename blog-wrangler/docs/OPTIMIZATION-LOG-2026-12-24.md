@@ -14,6 +14,20 @@ explicit zero-state explanation, default 5-second wallpaper rotation, and
 deployment/push. Those changes are included below; the initial pass ended at
 05:00, and this follow-up was applied during the next review session.
 
+A later review changed default rotation to **15 seconds** and fixed two wallpaper
+UX issues:
+
+- On a cold page load, the wallpaper picker chunk was lazy-loaded with a 2-second
+  polling timeout. Clicking the header button while the chunk took longer than
+  2 seconds to arrive (or while `wallpapersLoading` was true) dropped the click
+  entirely. `WallpaperPicker` is now bundled in the main entry and mounted on
+  startup, so the header button opens synchronously on the first click.
+- Wallpaper crossfades previously started CSS opacity transitions before the
+  new image finished downloading/decoding, and faded the old image out at the
+  same time. `desktop.js` now decodes the next image before updating the
+  displayed URL, and the leaving image stays opaque underneath the incoming
+  image until the crossfade completes.
+
 ## Review method
 
 - Inspected the production Vue build, Worker asset policy, dashboard documentation,
@@ -34,7 +48,7 @@ deployment/push. Those changes are included below; the initial pass ended at
 | 2 | Music sleep timer, loop modes, shuffle, favorites, remembered track, and Media Session integration | Supports quiet listening, varied playback, and operating-system media controls without uploading audio. | Implemented |
 | 3 | Shareable activity card rendered locally | Turns existing statistics into a useful visual artifact; export stays in the browser. | Implemented |
 | 4 | Playlist search for larger personal libraries | The player supports up to 100 browser resources; finding a track by title or artist should not require scrolling. | Implemented |
-| 5 | Default-on automatic wallpaper rotation with a visible pause control | The owner requested default 5-second rotation; a visible pause control remains in the picker and command palette. | Implemented |
+| 5 | Default-on automatic wallpaper rotation with a visible pause control | Default rotation (settled at 15 seconds after review); a visible pause control remains in the picker and command palette. | Implemented |
 | 6 | Focus timer with custom duration, break phase, and optional ambient playback | Connects the music dock to a small productivity workflow; browser-only. | Implemented |
 | 7 | System-following theme mode | Avoids forcing dark mode when the operating system already expresses a preference. | Implemented |
 | 8 | CSV export for the selected history page and the sleep trend | Useful for offline analysis; history export states its page limit and sleep export uses Beijing clock times. | Implemented |
@@ -56,7 +70,7 @@ deployment/push. Those changes are included below; the initial pass ended at
   fixed selection, and persisted favorites. Theme defaults remain first in the
   automatic rotation, so the previous dark -> light -> extra-artwork order is
   preserved.
-- Automatic rotation is enabled by default at a 5-second interval. Selecting a
+- Automatic rotation is enabled by default at a 15-second interval. Selecting a
   wallpaper or following the theme stops rotation; the picker and command
   palette can resume or pause it.
 - `WallpaperPicker.vue` exposes thumbnail selection, favorite filtering,
@@ -132,11 +146,13 @@ deployment/push. Those changes are included below; the initial pass ended at
   the authority for accepted message content.
 - The daily brief dialog can copy its raw summary text without another API
   request.
-- Settings, wallpaper, activity-share, and command-palette code now loads on
-  first use. The initial production script dropped from 260.48 KB to 239.94 KB
-  (99.73 KB to 92.18 KB gzip), and the initial stylesheet dropped from 69.71 KB
-  to 58.84 KB. The focus timer stays mounted because it owns background timing;
-  the command palette's global shortcut listener lives in `App.vue`.
+- Settings, activity-share, and command-palette code loads on first use;
+  wallpaper-picker code is bundled and mounted immediately so the header
+  button responds on the first cold-load click. The initial production script
+  dropped from 260.48 KB to 242.47 KB (99.73 KB to 93.31 KB gzip), and the initial
+  stylesheet dropped from 69.71 KB to 61.46 KB (13.26 KB gzip). The focus timer
+  stays mounted because it owns background timing; the command palette's global
+  shortcut listener lives in `App.vue`.
 
 ## Validation
 
@@ -149,12 +165,13 @@ $env:PROBE_CHANNEL='msedge'
 node tests/dashboard.mjs
 ```
 
-The dashboard suite exercises the wallpaper picker, default 5-second rotation,
+The dashboard suite exercises the wallpaper picker, default 15-second rotation,
 favorites persistence, music loop, shuffle and sleep controls, playlist search,
 the generated activity card, history and sleep CSV downloads, system-theme
 changes, custom focus durations and zero state, the break phase, the daily-brief
-copy action, the command palette, manifest shortcuts, and the existing
-responsive, accessibility, API, and game-snapshot checks.
+copy action, the command palette, manifest shortcuts, first-click wallpaper
+opening, slow-image decode-before-swap, 15-second rotation timing, and the
+existing responsive, accessibility, API, and game-snapshot checks.
 
 `npx wrangler deploy --dry-run` was also run from `blog-wrangler/`; it reported
 a 173.79 KiB Worker upload (45.36 KiB gzip) and did not deploy.
@@ -190,7 +207,7 @@ recreate it. The tracked local D1 file was left untouched.
 1. Open the local dashboard and press `Ctrl+K`; jump to a section and open the
    wallpaper picker from the command list.
 2. Open the wallpaper picker from the header; favorite a wallpaper, apply it,
-   reload, and confirm the fixed choice survives. Confirm the default 5-second
+   reload, and confirm the fixed choice survives. Confirm the default 15-second
    rotation, then pause and resume it.
 3. Open the playlist; check search with a personal library, cycle loop modes,
    toggle shuffle, favorite a track, start a 15-minute timer, and try "end of

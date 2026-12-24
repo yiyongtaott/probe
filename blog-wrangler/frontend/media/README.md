@@ -39,6 +39,6 @@ Unease was identified by comparing the official gameplay trailer audio with the 
 
 Open the account/settings button, then select `图片与音乐`. Enter a name and an HTTPS direct link, or select a local image/audio file. Added images can be applied immediately and music joins the player playlist. The page can remove added resources.
 
-The header image button opens the wallpaper picker. It shows bundled and personal images as thumbnails, stores favorites and a fixed selection in this browser, and rotates by default every 5 seconds. Local object-URL images are not persisted.
+The header image button opens the wallpaper picker. It shows bundled and personal images as thumbnails, stores favorites and a fixed selection in this browser, and rotates by default every 15 seconds. Images are decoded before the crossfade so background swaps do not flash dark. Local object-URL images are not persisted.
 
 External links are stored only in this browser's localStorage. Selected local files use object URLs, are never uploaded or persisted, and must be selected again after refreshing. Removing a local file releases its object URL. Neither option changes the catalog for other visitors. To share a resource site-wide, update the catalog as described above.

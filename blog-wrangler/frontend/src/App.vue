@@ -15,6 +15,7 @@ import HistoryPanel from './components/HistoryPanel.vue'
 import SleepCharts from './components/SleepCharts.vue'
 import TabPresence from './components/TabPresence.vue'
 import FocusTimer from './components/FocusTimer.vue'
+import WallpaperPicker from './components/WallpaperPicker.vue'
 
 import { chatState } from './composables/useChat'
 import { useHeartbeat } from './composables/useHeartbeat'
@@ -30,7 +31,6 @@ import { toggleTheme as switchTheme } from './composables/appearance'
 const ScarletEntry = defineAsyncComponent(() => import('./components/ScarletEntry.vue'))
 const ResourcePanel = defineAsyncComponent(() => import('./components/ResourcePanel.vue'))
 const SettingsDialog = defineAsyncComponent(() => import('./components/SettingsDialog.vue'))
-const WallpaperPicker = defineAsyncComponent(() => import('./components/WallpaperPicker.vue'))
 const CommandPalette = defineAsyncComponent(() => import('./components/CommandPalette.vue'))
 const scarletActive = ref(false), scarletLight = ref(false)
 let tint, launcher
@@ -71,44 +71,28 @@ const { authToken } = auth
 const ai = useAi()
 const settings = ref(null)
 const showSettings = ref(false)
-let settingsLoading = false
-async function openSettings(tab) {
+function openWhenMounted(componentRef, showRef, ...args) {
+  showRef.value = true
+  if (componentRef.value) return componentRef.value.open(...args)
+  const stop = watch(componentRef, instance => {
+    if (!instance) return
+    stop()
+    instance.open(...args)
+  })
+}
+function openSettings(tab) {
   showSettings.value = true
   if (settings.value) return settings.value.open(tab)
-  if (settingsLoading) return
-  settingsLoading = true
-  await nextTick()
-  for (let i = 0; i < 100 && !settings.value; i++) await new Promise(resolve => setTimeout(resolve, 20))
-  settingsLoading = false
-  settings.value?.open(tab)
+  openWhenMounted(settings, showSettings, tab)
 }
 const wallpapers = ref(null)
-const showWallpapers = ref(false)
-let wallpapersLoading = false
-async function openWallpapers() {
-  showWallpapers.value = true
-  if (wallpapers.value) return wallpapers.value.open()
-  if (wallpapersLoading) return
-  wallpapersLoading = true
-  await nextTick()
-  for (let i = 0; i < 100 && !wallpapers.value; i++) await new Promise(resolve => setTimeout(resolve, 20))
-  wallpapersLoading = false
-  wallpapers.value?.open()
-}
+const openWallpapers = () => wallpapers.value?.open()
 const focus = ref(null)
 const openFocus = () => focus.value?.open()
 const commandPalette = ref(null)
 const showCommands = ref(false)
-let commandsLoading = false
-async function openCommands() {
-  showCommands.value = true
-  if (commandPalette.value) return commandPalette.value.open()
-  if (commandsLoading) return
-  commandsLoading = true
-  await nextTick()
-  for (let i = 0; i < 100 && !commandPalette.value; i++) await new Promise(resolve => setTimeout(resolve, 20))
-  commandsLoading = false
-  commandPalette.value?.open()
+function openCommands() {
+  openWhenMounted(commandPalette, showCommands)
 }
 function onCommandKey(event) {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
@@ -187,6 +171,11 @@ onMounted(async () => {
   hb.start()
   auth.restoreLogin(ai)
   ai.loadDailySummary()
+  // Warm lazy dialogs after initial render so first clicks do not wait on a chunk download.
+  setTimeout(() => {
+    import('./components/SettingsDialog.vue').catch(() => {})
+    import('./components/CommandPalette.vue').catch(() => {})
+  }, 2500)
 })
 
 onBeforeUnmount(() => {
@@ -230,7 +219,7 @@ watch(autoRotate, syncWallpaperRotation)
     </footer>
     <MusicPlayer @settings="openSettings" />
     <SettingsDialog v-if="!gameMap && showSettings" ref="settings" />
-    <WallpaperPicker v-if="!gameMap && showWallpapers" ref="wallpapers" />
+    <WallpaperPicker v-if="!gameMap" ref="wallpapers" />
     <FocusTimer v-if="!gameMap" ref="focus" />
     <CommandPalette v-if="!gameMap && showCommands" ref="commandPalette" :actions="commands" />
   </div>

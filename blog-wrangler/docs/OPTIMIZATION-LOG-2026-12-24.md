@@ -23,10 +23,11 @@ UX issues:
   entirely. `WallpaperPicker` is now bundled in the main entry and mounted on
   startup, so the header button opens synchronously on the first click.
 - Wallpaper crossfades previously started CSS opacity transitions before the
-  new image finished downloading/decoding, and faded the old image out at the
-  same time. `desktop.js` now decodes the next image before updating the
-  displayed URL, and the leaving image stays opaque underneath the incoming
-  image until the crossfade completes.
+  new image finished downloading/decoding, and faded/unmounted the old image
+  at the same time. `desktop.js` now decodes the next image before updating
+  the displayed URL, and `CrossfadeImage.vue` keeps the previous `<img>` opaque
+  underneath the incoming `<img>` until its crossfade finishes, removing it via
+  a JS timer after the transition duration rather than unmounting it early.
 
 ## Review method
 
@@ -149,8 +150,8 @@ UX issues:
 - Settings, activity-share, and command-palette code loads on first use;
   wallpaper-picker code is bundled and mounted immediately so the header
   button responds on the first cold-load click. The initial production script
-  dropped from 260.48 KB to 242.47 KB (99.73 KB to 93.31 KB gzip), and the initial
-  stylesheet dropped from 69.71 KB to 61.46 KB (13.26 KB gzip). The focus timer
+  dropped from 260.48 KB to 243.18 KB (99.73 KB to 93.54 KB gzip), and the initial
+  stylesheet dropped from 69.71 KB to 61.20 KB (13.24 KB gzip). The focus timer
   stays mounted because it owns background timing; the command palette's global
   shortcut listener lives in `App.vue`.
 

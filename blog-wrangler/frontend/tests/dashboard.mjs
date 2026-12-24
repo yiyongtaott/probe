@@ -806,7 +806,13 @@ try {
   assert.match(duringLoad.src,/twilight-/)
   assert.equal(duringLoad.opacity,'1')
   await slowImagePage.locator('.wall img[src*="daylight-"]').waitFor({timeout:8000})
-  await slowImagePage.locator('.wall img[src*="daylight-"]').waitFor({state:'attached'})
+  let minCoverage = 1
+  for (let sample=0;sample<8;sample++) {
+    const alphas = await slowImagePage.locator('.wall img').evaluateAll(images=>images.map(img=>Number(getComputedStyle(img).opacity)))
+    minCoverage = Math.min(minCoverage,1-alphas.reduce((acc,alpha)=>acc*(1-alpha),1))
+    await slowImagePage.waitForTimeout(60)
+  }
+  assert.ok(minCoverage>0.9,'Previous wallpaper must remain opaque underneath the crossfade until the new image covers it: '+minCoverage)
   await slowImagePage.waitForFunction(()=>document.querySelectorAll('.wall img').length===1,null,{timeout:5000})
   assert.match(await slowImagePage.locator('.wall img').getAttribute('src'),/daylight-/)
   await slowImagePage.close()

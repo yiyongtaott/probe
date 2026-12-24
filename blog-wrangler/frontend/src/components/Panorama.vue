@@ -1,5 +1,6 @@
 <script setup>
 import WindowCard from './WindowCard.vue'
+import CrossfadeImage from './CrossfadeImage.vue'
 import { wallpaper, MASCOT_IMG } from '../desktop'
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { CalendarDays, UsersRound, ChevronRight, Gamepad2, Sparkles } from '@lucide/vue'
@@ -41,7 +42,7 @@ onBeforeUnmount(() => {
         <span class="alias">Lilith</span>
       </div>
       <div class="landscape" aria-hidden="true">
-        <Transition name="art"><img :key="wallpaper" :src="wallpaper" alt="" decoding="async"></Transition>
+        <CrossfadeImage :src="wallpaper" />
       </div>
     </div>
     <div class="meta">
@@ -70,10 +71,7 @@ onBeforeUnmount(() => {
 h1 {font-size:clamp(24px,3vw,38px);letter-spacing:-.04em}
 .alias {color:var(--accent);letter-spacing:.08em}
 .landscape {position:absolute;inset:0 0 0 43%;overflow:hidden;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 44%)}
-.landscape img {position:absolute;width:100%;height:100%;object-fit:cover;object-position:36% 36%;transform:scaleX(-1)}
-.art-enter-active {z-index:2;transition:opacity .6s ease}
-.art-leave-active {z-index:1;transition:none}
-.art-leave-to {opacity:1}
+.landscape :deep(.crossfade-img) {position:absolute;width:100%;height:100%;object-fit:cover;object-position:36% 36%;transform:scaleX(-1);transition:opacity .6s ease}
 .art-enter-from,.art-leave-to {opacity:0}
 .meta {border-top:var(--border-subtle);background:var(--titlebar);padding:8px var(--pad);display:flex;align-items:center;gap:24px;font:500 12px/1.6 var(--mono);color:var(--soft)}
 .meta svg.lucide {width:15px;height:15px;color:var(--accent-arch)}

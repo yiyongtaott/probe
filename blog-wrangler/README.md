@@ -46,7 +46,7 @@ Keep public artwork in `frontend/src/assets/` for Vite imports or in `frontend/p
 | [D1 reads and writes](https://developers.cloudflare.com/d1/platform/pricing/) | 5 million rows read and 100,000 rows written per account per day | 1,242,575 rows read and 19,607 rows written in `flandre-db` over the preceding 24 hours |
 
 The 2026-12-24 production build contains 33 files under `frontend/dist/`
-(about 1.38 MiB), largest 245 KiB. `wrangler deploy --dry-run` reported a
+(about 1.38 MiB), largest 246 KiB. `wrangler deploy --dry-run` reported a
 173.79 KiB Worker upload (45.36 KiB gzip) with the new social image, manifest,
 and generated app icons present. These are local build measurements, not a
 remote deployment.
